@@ -27,7 +27,8 @@ trait EnrollmentScope
      */
     protected function enrollmentQuery(?callable $extra = null): Builder
     {
-        $query = Enrollment::query();
+        // Conta de teste (plano TESTE) fica fora de listas e números do admin.
+        $query = Enrollment::query()->reais();
 
         // Aplica filtro de carteira para comercial
         if ($this->isComercial()) {

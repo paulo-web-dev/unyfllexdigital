@@ -74,6 +74,15 @@
             {{ $tabLabel }}
           </button>
         @endforeach
+        @if($provas)
+          {{-- Aba Prova: só aparece quando o painel da cápsula ativa tem prova pronta (o JS alterna ao trocar de cápsula). --}}
+          <button class="player-tab-btn {{ isset($provas[$capsula['panel_id']]) ? '' : 'is-off' }}"
+                  data-tab="prova" type="button" id="tab-prova-btn"
+                  style="flex:1;padding:10px 8px;border-radius:10px;border:none;cursor:pointer;font-size:12px;font-weight:600;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:all 0.2s;background:transparent;color:var(--fg-3);">
+            <i data-lucide="clipboard-check" style="width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.75;"></i>
+            Prova
+          </button>
+        @endif
       </div>
 
       <div class="player-tab-panel" data-panel="resumo"
@@ -94,6 +103,65 @@
         <h4 style="font-family:var(--font-display);font-weight:700;color:#fff;font-size:17px;margin-bottom:8px;">Versão em áudio</h4>
         <div id="podcast-container"></div>
       </div>
+
+      @if($provas)
+      {{-- Aba Prova (aluno matriculado, minissérie, matrícula checked): uma prova por painel,
+           mesma prova e mesma correção do player do assinante. A correção exibida é local;
+           a nota gravada é recalculada no servidor (player.prova.resultado). --}}
+      <div class="player-tab-panel" data-panel="prova"
+           style="display:none;background:var(--bg-2);border:1px solid var(--line-2);border-radius:var(--r-lg);padding:24px 28px;">
+        @foreach($provas as $provaPanelId => $pv)
+          @php $nq = count($pv['questoesProva']); @endphp
+          <div class="pv-bloco" data-prova-panel="{{ $provaPanelId }}" @if((int) $provaPanelId !== (int) $capsula['panel_id']) hidden @endif>
+            <h4 style="font-family:var(--font-display);font-weight:700;color:#fff;font-size:17px;margin-bottom:6px;">Prova da temporada</h4>
+            <p style="font-size:13px;color:var(--fg-3);margin-bottom:6px;">{{ optional($panels->firstWhere('id', $provaPanelId))->title }}</p>
+            <p style="font-size:13px;color:var(--fg-4);margin-bottom:14px;">
+              {{ $nq }} {{ $nq === 1 ? 'questão' : 'questões' }}
+              @if($pv['tentativasProva']->isNotEmpty())
+                · Melhor nota: {{ $pv['melhorProva'] }}/{{ $nq }}
+                · {{ $pv['tentativasProva']->count() }} {{ $pv['tentativasProva']->count() === 1 ? 'tentativa' : 'tentativas' }}
+              @endif
+            </p>
+
+            <div class="pv-quiz" data-url="{{ route('player.prova.resultado', [$classe->slug, $provaPanelId]) }}">
+              @foreach($pv['questoesProva'] as $qi => $q)
+                <div class="pv-q" data-correct="{{ (int) ($q['correta'] ?? 0) }}">
+                  <p class="pv-enunciado">{{ $qi + 1 }}. {{ $q['enunciado'] ?? '' }}</p>
+                  @foreach(($q['alternativas'] ?? []) as $ai => $alt)
+                    <button type="button" class="pv-alt" data-i="{{ $ai }}">
+                      <strong>{{ chr(65 + $ai) }})</strong> {{ $alt }}
+                    </button>
+                  @endforeach
+                  <div class="pv-coment" hidden>{!! nl2br(e($q['comentario'] ?? '')) !!}</div>
+                </div>
+              @endforeach
+
+              <div class="pv-acoes">
+                <button type="button" class="btn btn-primary pv-corrigir">Finalizar prova</button>
+                <button type="button" class="btn btn-ghost pv-refazer" hidden>Refazer</button>
+                <span class="pv-score"></span>
+                <span class="pv-saved" hidden></span>
+              </div>
+            </div>
+
+            {{-- Certificado do painel (minissérie: sempre 12h por painel, mínimo 70%). --}}
+            @if($pv['certificado'])
+              @php $cert = $pv['certificado']; @endphp
+              <div class="pv-cert" data-minimo="{{ $cert['minimo'] }}" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line-1);">
+                <a href="{{ $cert['url'] }}" class="btn btn-primary pv-cert-link" @unless($cert['aprovado']) hidden @endunless>
+                  <i data-lucide="award" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;"></i>
+                  Emitir certificado ({{ $cert['horas'] }}h)
+                </a>
+                <p class="pv-cert-falta" style="margin:0;font-size:13px;color:var(--fg-3);" @if($cert['aprovado']) hidden @endif>
+                  Certificado ({{ $cert['horas'] }}h): acerte pelo menos
+                  {{ $cert['minimo'] }}/{{ $nq }} na prova para liberar{{ $pv['melhorProva'] > 0 ? ' — sua melhor nota: ' . $pv['melhorProva'] . '/' . $nq : '' }}.
+                </p>
+              </div>
+            @endif
+          </div>
+        @endforeach
+      </div>
+      @endif
 
     </div>
 
@@ -186,6 +254,19 @@ data-materiais="{{ $panelItem->material->map(fn($m) => ['id' => $m->id, 'type' =
 .sidebar-season-btn:hover       { background:rgba(255,255,255,.03); }
 .video-item:hover               { background:rgba(255,255,255,.03); }
 .video-item.is-active           { background:linear-gradient(90deg,rgba(0,163,255,.12),transparent)!important;border-left:2px solid var(--brand-400)!important; }
+.player-tab-btn.is-off          { display:none!important; }
+.pv-q                           { padding:14px 0;border-bottom:1px solid var(--line-1); }
+.pv-q:last-of-type              { border-bottom:0; }
+.pv-enunciado                   { font-size:14px;font-weight:600;color:#fff;line-height:1.5;margin:0 0 10px; }
+.pv-alt                         { display:block;width:100%;text-align:left;margin-bottom:8px;padding:10px 12px;background:rgba(255,255,255,.04);border:1px solid var(--line-2);border-radius:10px;color:var(--fg-2);font-size:13px;line-height:1.45;cursor:pointer;font-family:inherit; }
+.pv-alt strong                  { color:var(--brand-300);margin-right:4px; }
+.pv-alt.is-sel                  { border-color:var(--brand-400);background:rgba(0,163,255,.12); }
+.pv-alt.is-certa                { border-color:#2bd9a1;background:rgba(43,217,161,.14); }
+.pv-alt.is-errada               { border-color:#ff6b6b;background:rgba(255,107,107,.12); }
+.pv-coment                      { margin-top:10px;padding:10px 12px;background:rgba(0,163,255,.07);border-left:3px solid var(--brand-400);border-radius:4px;font-size:12.5px;color:var(--fg-3);line-height:1.5; }
+.pv-acoes                       { display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px; }
+.pv-score                       { font-size:14px;font-weight:700;color:#fff; }
+.pv-saved                       { font-size:12px;color:#6FE6BD; }
 @media(max-width:991px){
   div[style*="grid-template-columns:1fr 360px"]{ display:block!important; }
   div[style*="position:sticky;top:68px"]       { height:auto!important;position:static!important;max-height:60vh; }
@@ -303,6 +384,22 @@ data-materiais="{{ $panelItem->material->map(fn($m) => ['id' => $m->id, 'type' =
       : `<p style="color:var(--fg-4);font-size:14px;padding:24px;border:1px dashed var(--line-2);border-radius:10px;margin-top:16px;text-align:center;">Áudiocast não disponível para esta cápsula.</p>`;
   }
 
+  // Aba Prova: visível só se o painel da cápsula ativa tem prova; mostra o bloco desse painel.
+  function atualizarProva(panelId){
+    const tabBtn = document.getElementById('tab-prova-btn');
+    if(!tabBtn) return;
+    let tem = false;
+    document.querySelectorAll('.pv-bloco').forEach(b=>{
+      const meu = b.dataset.provaPanel === String(panelId);
+      b.hidden = !meu;
+      if(meu) tem = true;
+    });
+    tabBtn.classList.toggle('is-off', !tem);
+    if(!tem && tabBtn.classList.contains('active')){
+      document.querySelector('.player-tab-btn[data-tab="resumo"]')?.click();
+    }
+  }
+
   function carregarVideo(idx){
     if(idx<0||idx>=allItems.length) return;
     const item  = allItems[idx];
@@ -322,6 +419,7 @@ data-materiais="{{ $panelItem->material->map(fn($m) => ['id' => $m->id, 'type' =
     resumoContent.innerHTML    = `<p class="tp-p">${res.replace(/\\n/g,'<br>')}</p>`;
     renderMateriais(mats, slbl);
     renderPodcast(mats, num, title);
+    atualizarProva(item.dataset.panelId);
     history.pushState({idx}, '', `/dashboard/player/${SLUG}/${id}`);
 
     if(!watched[id]){
@@ -393,6 +491,81 @@ data-materiais="{{ $panelItem->material->map(fn($m) => ['id' => $m->id, 'type' =
   });
 
   window.addEventListener('popstate', e=> { if(e.state?.idx!=null) carregarVideo(e.state.idx); });
+
+  // Prova de cada painel (correção local para exibição; nota recalculada no servidor).
+  document.querySelectorAll('.pv-bloco').forEach(bloco=>{
+    const quiz  = bloco.querySelector('.pv-quiz');
+    const qs    = Array.from(quiz.querySelectorAll('.pv-q'));
+    const btnC  = quiz.querySelector('.pv-corrigir');
+    const btnR  = quiz.querySelector('.pv-refazer');
+    const score = quiz.querySelector('.pv-score');
+    const saved = quiz.querySelector('.pv-saved');
+    let done = false;
+
+    qs.forEach(q => q.querySelectorAll('.pv-alt').forEach(alt => {
+      alt.addEventListener('click', () => {
+        if (done) return;
+        q.querySelectorAll('.pv-alt').forEach(a => a.classList.remove('is-sel'));
+        alt.classList.add('is-sel');
+      });
+    }));
+
+    btnC.addEventListener('click', () => {
+      if (done) return;
+      done = true;
+      let acertos = 0;
+      const answers = [];
+      qs.forEach(q => {
+        const correct = parseInt(q.getAttribute('data-correct'), 10);
+        const sel = q.querySelector('.pv-alt.is-sel');
+        const selIdx = sel ? parseInt(sel.getAttribute('data-i'), 10) : -1;
+        answers.push(selIdx);
+        q.querySelectorAll('.pv-alt').forEach(a => {
+          const i = parseInt(a.getAttribute('data-i'), 10);
+          if (i === correct) a.classList.add('is-certa');
+          else if (sel && a === sel) a.classList.add('is-errada');
+        });
+        if (selIdx === correct) acertos++;
+        const com = q.querySelector('.pv-coment');
+        if (com && com.textContent.trim()) com.hidden = false;
+      });
+      score.textContent = 'Acertos: ' + acertos + ' / ' + qs.length;
+      btnC.hidden = true;
+      btnR.hidden = false;
+
+      fetch(quiz.dataset.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+        body: JSON.stringify({ score: acertos, total: qs.length, answers: answers })
+      }).then(r => r.json())
+        .then(r => {
+          saved.textContent = r && r.ok ? '✓ Nota registrada' : '(não consegui registrar a nota)';
+          saved.hidden = false;
+          // Nota (do servidor) atingiu o mínimo: revela o botão do certificado.
+          const certBox  = bloco.querySelector('.pv-cert');
+          const certLink = bloco.querySelector('.pv-cert-link');
+          if (r && r.ok && certBox && certLink && r.score >= parseInt(certBox.dataset.minimo, 10)) {
+            certLink.hidden = false;
+            const falta = bloco.querySelector('.pv-cert-falta');
+            if (falta) falta.hidden = true;
+          }
+        })
+        .catch(() => { saved.textContent = '(não consegui registrar a nota)'; saved.hidden = false; });
+    });
+
+    btnR.addEventListener('click', () => {
+      done = false;
+      qs.forEach(q => {
+        q.querySelectorAll('.pv-alt').forEach(a => a.classList.remove('is-sel', 'is-certa', 'is-errada'));
+        const com = q.querySelector('.pv-coment');
+        if (com) com.hidden = true;
+      });
+      score.textContent = '';
+      saved.hidden = true;
+      btnR.hidden = true;
+      btnC.hidden = false;
+    });
+  });
 
   atualizarProgresso();
   btnPrev.style.opacity       = activeIdx>0 ? '1'    : '0.35';

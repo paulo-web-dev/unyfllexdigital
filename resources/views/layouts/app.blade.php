@@ -206,6 +206,12 @@
             <span>Cursos Modulares</span>
         </a>
 
+        <a href="{{ route('ava.certificados') }}"
+           class="nav-item {{ request()->routeIs('ava.certificados*') ? 'active' : '' }}">
+            <i data-lucide="award" class="ico"></i>
+            <span>Certificados</span>
+        </a>
+
         <a href="{{ route('perfil') }}"
            class="nav-item {{ request()->routeIs('perfil*') ? 'active' : '' }}">
             <i data-lucide="user" class="ico"></i>

@@ -20,6 +20,7 @@ use App\Http\Controllers\Admin\SocialPostController;
 use App\Http\Controllers\Admin\SubscriptionController;
 use App\Http\Controllers\AssinaturaVitrineController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\Ava\CertificadosAvaController;
 use App\Http\Controllers\Ava\CursosAvaController;
 use App\Http\Controllers\Ava\ModularStudyController;
 use App\Http\Controllers\Ava\PerfilController;
@@ -109,6 +110,7 @@ Route::middleware('auth')->group(function () {
     // Certificado da TURMA (Curso Livre Aprofundado, 20h): aprovação em todas as provas dos
     // painéis. Registrada ANTES de player.video ({slug}/{videoId}) para não ser capturada por ela.
     Route::get('/dashboard/player/{slug}/certificado-turma', [PlayerController::class, 'certificadoTurma'])->name('player.certificado.turma');
+    Route::get('/dashboard/certificados', [CertificadosAvaController::class, 'index'])->name('ava.certificados');
     Route::get('/dashboard/perfil', [PerfilController::class, 'index'])->name('perfil');
     Route::post('/dashboard/perfil', [PerfilController::class, 'update'])->name('perfil.update');
     Route::get('/dashboard/modulares', [ModularStudyController::class, 'index'])->name('ava.modulares');

@@ -76,4 +76,25 @@ class Student extends Model
     {
         return $this->assinaturaVigente() !== null;
     }
+
+    /**
+     * students.id das contas de teste (matrícula ou assinatura com plano TESTE) — para
+     * excluir dos KPIs do admin. Hoje: assinante-teste@ e aluno-teste@local.test.
+     * Comparação BINARY: a collation ignora caixa, e há assinaturas reais com plano
+     * "Teste"/"teste" (cortesias) que não devem sumir destes números.
+     */
+    public static function idsTeste(): array
+    {
+        return Enrollment::whereRaw('BINARY plano = ?', [Enrollment::PLANO_TESTE])->pluck('student_id')
+            ->merge(Subscription::whereRaw('BINARY plano = ?', [Subscription::PLANO_TESTE])->pluck('student_id'))
+            ->unique()->values()->all();
+    }
+
+    /** users.id das contas de teste (ver idsTeste()). */
+    public static function userIdsTeste(): array
+    {
+        $ids = static::idsTeste();
+
+        return $ids ? User::whereIn('student_id', $ids)->pluck('id')->all() : [];
+    }
 }

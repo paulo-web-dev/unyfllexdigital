@@ -57,7 +57,7 @@ class AdminController extends Controller
 
         // Alunos — super admin vê todos, comercial vê só os da sua carteira
         if ($this->isSuperAdmin()) {
-            $alunosMinisserieIds = Student::where('minisserie','1')->pluck('id');
+            $alunosMinisserieIds = Student::where('minisserie','1')->whereNotIn('id', Student::idsTeste())->pluck('id');
             $totalAlunos  = User::whereIn('student_id', $alunosMinisserieIds)->count();
             $alunosHoje   = User::whereIn('student_id', $alunosMinisserieIds)->whereDate('created_at', $hoje)->count();
             $alunosMes    = User::whereIn('student_id', $alunosMinisserieIds)->where('created_at','>=',$mes)->count();
@@ -66,7 +66,7 @@ class AdminController extends Controller
             // views_minisseries também recebe cápsulas de curso gravado (assinantes); KPIs de minissérie filtram por turma express=1.
             // Usuários AMAI (acessos do consórcio) ficam fora dos KPIs.
             $idsExpress    = Classes::where('express','1')->pluck('id');
-            $idsAmai       = Subscription::userIdsAmai();
+            $idsAmai       = array_merge(Subscription::userIdsAmai(), Student::userIdsTeste()); // + contas de teste
             $capsulasMes   = ViewsMinisserie::whereIn('classes_id',$idsExpress)->whereNotIn('id_user',$idsAmai)->where('created_at','>=',$mes)->count();
             $usuariosAtivos= ViewsMinisserie::whereIn('classes_id',$idsExpress)->whereNotIn('id_user',$idsAmai)->where('updated_at','>=',now()->subDays(7))->distinct('id_user')->count('id_user');
             $inadimplentes = (clone $baseEnroll)->where('status','not_checked')->count();
@@ -130,7 +130,7 @@ class AdminController extends Controller
         $rankingCarteiras = collect();
         if ($this->isSuperAdmin()) {
             $classesIds = Classes::where('express', '1')->pluck('id');
-            $rankingCarteiras = Enrollment::whereIn('classes_id', $classesIds)
+            $rankingCarteiras = Enrollment::reais()->whereIn('classes_id', $classesIds)
                 ->whereNotNull('wallet')
                 ->where('wallet', '!=', '')
                 ->selectRaw("
@@ -158,7 +158,7 @@ class AdminController extends Controller
         $busca = trim($request->get('q', ''));
         $ordem = $request->get('ordem', 'recentes');
 
-        $alunosMinisserieIds = Student::where('minisserie','1')->pluck('id');
+        $alunosMinisserieIds = Student::where('minisserie','1')->whereNotIn('id', Student::idsTeste())->pluck('id');
 
         // Comercial só vê alunos das suas matrículas
         if ($this->isComercial()) {
@@ -192,7 +192,7 @@ class AdminController extends Controller
         $totalMatriculas = $this->enrollmentQuery()->where('modality','minisserie')->count();
         // Só cápsulas de minissérie (views_minisseries também recebe curso gravado dos assinantes).
         $idsExpress      = Classes::where('express','1')->pluck('id');
-        $idsAmai         = Subscription::userIdsAmai(); // usuários AMAI ficam fora dos KPIs
+        $idsAmai         = array_merge(Subscription::userIdsAmai(), Student::userIdsTeste()); // usuários AMAI e contas de teste ficam fora dos KPIs
         $totalViews      = $this->isSuperAdmin()
             ? ViewsMinisserie::whereIn('classes_id',$idsExpress)->whereNotIn('id_user',$idsAmai)->distinct('id_user')->count('id_user')
             : 0;
@@ -614,7 +614,7 @@ class AdminController extends Controller
         $fim    = Carbon::parse($mes.'-01')->endOfMonth();
 
         $classesIds = Classes::where('express','1')->pluck('id');
-        $base       = Enrollment::whereIn('classes_id', $classesIds);
+        $base       = Enrollment::reais()->whereIn('classes_id', $classesIds);
 
         $receitaBruta    = (clone $base)->where('status','checked')->whereBetween('created_at',[$inicio,$fim])->sum('final_value');
         $receitaPendente = (clone $base)->where('status','not_checked')->whereBetween('created_at',[$inicio,$fim])->sum('final_value');
@@ -665,7 +665,7 @@ class AdminController extends Controller
 
         $classesIds     = Classes::where('express','1')->pluck('id');
         // views_minisseries também recebe cápsulas de curso gravado (assinantes): todos os KPIs abaixo filtram por turma express=1.
-        $idsAmai        = Subscription::userIdsAmai(); // usuários AMAI ficam fora dos KPIs
+        $idsAmai        = array_merge(Subscription::userIdsAmai(), Student::userIdsTeste()); // usuários AMAI e contas de teste ficam fora dos KPIs
         $views          = fn () => ViewsMinisserie::whereIn('classes_id',$classesIds)->whereNotIn('id_user',$idsAmai);
         $onlineAgora    = $views()->where('updated_at','>=',now()->subMinutes(15))->distinct('id_user')->count('id_user');
         $acessosHoje    = $views()->whereDate('created_at',today())->distinct('id_user')->count('id_user');
@@ -686,7 +686,7 @@ class AdminController extends Controller
         }
 
         $ativosUlt30 = $views()->where('updated_at','>=',now()->subDays(30))->distinct('id_user')->count('id_user');
-        $totalMatric = Enrollment::whereIn('classes_id',$classesIds)->distinct('student_id')->count('student_id');
+        $totalMatric = Enrollment::reais()->whereIn('classes_id',$classesIds)->distinct('student_id')->count('student_id');
         $retencao30d = $totalMatric > 0 ? min(100,(int)round(($ativosUlt30/$totalMatric)*100)) : 0;
 
         $topCapsulas = $views()->selectRaw('video_id, COUNT(*) as views')->groupBy('video_id')->orderByDesc('views')->limit(10)->get()->map(function($v){
@@ -727,7 +727,7 @@ class AdminController extends Controller
         $totalMinisseries = $classes->count();
         $totalCapsulas    = $classes->sum(fn($c)=>$c->panels->flatMap(fn($p)=>$p->video_lesson)->count());
         $totalMateriais   = $classes->sum(fn($c)=>$c->panels->flatMap(fn($p)=>$p->material)->count());
-        $totalMatriculas  = Enrollment::where('modality','minisserie')->count();
+        $totalMatriculas  = Enrollment::reais()->where('modality','minisserie')->count();
         $progressoMedio   = 0;
         $kpis = compact('totalMinisseries','totalCapsulas','totalMateriais','progressoMedio','totalMatriculas');
         return view('pages.admin.cursos', compact('classes','kpis'));
@@ -781,8 +781,8 @@ class AdminController extends Controller
         $panels=$classe->panels; $todosVideos=$panels->flatMap(fn($p)=>$p->video_lesson); $todosMateriais=$panels->flatMap(fn($p)=>$p->material);
         $totalVideos=$todosVideos->count(); $dur=$totalVideos*12; $horas=intdiv($dur,60); $minutos=$dur%60;
         $duracao=$dur>0?($horas>0?$horas.'h '.($minutos>0?$minutos.'min':''):$minutos.'min'):'—';
-        $totalMatriculas=Enrollment::where('classes_id',$id)->where('modality','minisserie')->count();
-        $matriculasChecked=Enrollment::where('classes_id',$id)->where('status','checked')->count();
+        $totalMatriculas=Enrollment::reais()->where('classes_id',$id)->where('modality','minisserie')->count();
+        $matriculasChecked=Enrollment::reais()->where('classes_id',$id)->where('status','checked')->count();
         $progressoMedio=0;
         if($totalVideos>0&&$totalMatriculas>0){$vpu=ViewsMinisserie::where('classes_id',$id)->whereIn('video_id',$todosVideos->pluck('id'))->selectRaw('id_user, COUNT(DISTINCT video_id) as vistos')->groupBy('id_user')->get();if($vpu->isNotEmpty())$progressoMedio=(int)round($vpu->avg(fn($v)=>($v->vistos/$totalVideos)*100));}
         $kpis=['totalPanels'=>$panels->count(),'totalVideos'=>$totalVideos,'totalMateriais'=>$todosMateriais->count(),'totalPodcasts'=>$todosMateriais->where('type','PODCAST')->count(),'totalPdfs'=>$todosMateriais->where('type','PDF')->count(),'totalMatriculas'=>$totalMatriculas,'matriculasChecked'=>$matriculasChecked,'progressoMedio'=>$progressoMedio,'duracao'=>$duracao];

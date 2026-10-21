@@ -64,4 +64,21 @@ class Enrollment extends Model
     {
         return $this->belongsTo(Classes::class, 'classes_id', 'id');
     }
+
+    // ── Conta de teste ────────────────────────────────────────────────────
+
+    /** Plano reservado a matrículas de conta de teste (excluídas dos números do admin). */
+    public const PLANO_TESTE = Subscription::PLANO_TESTE;
+
+    /**
+     * Matrículas "reais" para os números do admin: exclui conta de teste (mesma ideia de
+     * Subscription::reais()). BINARY: só o valor exato 'TESTE' (a collation ignora caixa).
+     */
+    public function scopeReais($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereNull('plano')
+              ->orWhereRaw('BINARY plano <> ?', [self::PLANO_TESTE]);
+        });
+    }
 }

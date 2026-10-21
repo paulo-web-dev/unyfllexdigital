@@ -152,13 +152,14 @@ class PlayerController extends Controller
         }
 
         $layout = 'layouts.app';
+        $provas = $this->provasMatriculado($classe, $panels, (int) $user->student_id);
 
         return view('pages.ava.player', compact(
             'classe', 'capsulas', 'capsula', 'capsulaAtiva',
             'panels', 'materiaisVistos',
             'totalCnt', 'watchedCnt',
             'totalVideos', 'totalAssistidos', 'progresso',
-            'layout'
+            'layout', 'provas'
         ));
     }
 
@@ -330,6 +331,45 @@ class PlayerController extends Controller
 
         $urlVoltar = route('assinante.home').($voltar !== '' ? '?'.$voltar : '');
 
+        [
+            'questoesProva' => $questoesProva,
+            'tentativasProva' => $tentativasProva,
+            'melhorProva' => $melhorProva,
+            'certificado' => $certificado,
+            'certTurma' => $certTurma,
+        ] = $this->dadosProva($classe, $panels, $painel, $tipoTurma);
+
+        return view('assinante.player', [
+            'classe' => $classe,
+            'painel' => $painel,
+            'numero' => $numero,
+            'totalPaineis' => $totalPaineis,
+            'aulas' => $aulas,
+            'capsula' => $capsula,
+            'feitas' => $feitas,
+            'proximo' => $proximo,
+            'materiais' => $materiais,
+            'materiaisVistos' => $materiaisVistos,
+            'urlVoltar' => $urlVoltar,
+            'queryContexto' => http_build_query($query),
+            'questoesProva' => $questoesProva,
+            'tentativasProva' => $tentativasProva,
+            'melhorProva' => $melhorProva,
+            'certificado' => $certificado,
+            'certTurma' => $certTurma,
+            'tipoTurma' => $tipoTurma,
+            'indice' => $indice,
+        ]);
+    }
+
+    /**
+     * Prova do painel + bloco de certificado, para a aba Prova dos dois players
+     * (assinante e aluno matriculado). Só leitura; a nota é gravada em provaResultado().
+     *
+     * @return array{questoesProva:array, tentativasProva:\Illuminate\Support\Collection, melhorProva:int, certificado:array|null, certTurma:array|null}
+     */
+    private function dadosProva(Classes $classe, $panels, Panel $painel, string $tipoTurma): array
+    {
         // Prova do painel (aba Prova). try/catch: a tabela panel_provas pode ainda
         // não existir (database/panel_provas.sql) — sem ela, sem aba, sem erro.
         $questoesProva = [];
@@ -375,27 +415,37 @@ class PlayerController extends Controller
             }
         }
 
-        return view('assinante.player', [
-            'classe' => $classe,
-            'painel' => $painel,
-            'numero' => $numero,
-            'totalPaineis' => $totalPaineis,
-            'aulas' => $aulas,
-            'capsula' => $capsula,
-            'feitas' => $feitas,
-            'proximo' => $proximo,
-            'materiais' => $materiais,
-            'materiaisVistos' => $materiaisVistos,
-            'urlVoltar' => $urlVoltar,
-            'queryContexto' => http_build_query($query),
-            'questoesProva' => $questoesProva,
-            'tentativasProva' => $tentativasProva,
-            'melhorProva' => $melhorProva,
-            'certificado' => $certificado,
-            'certTurma' => $certTurma,
-            'tipoTurma' => $tipoTurma,
-            'indice' => $indice,
-        ]);
+        return compact('questoesProva', 'tentativasProva', 'melhorProva', 'certificado', 'certTurma');
+    }
+
+    /**
+     * Aba Prova do player do ALUNO MATRICULADO (player antigo, turma inteira): prova e
+     * certificado de cada painel, montados por dadosProva() — mesma regra do assinante.
+     * Só para minissérie (express=1) com matrícula checked; quem está em
+     * identified_payment/not_checked continua vendo o player, mas sem aba Prova.
+     * A minissérie emite sempre certificado por painel (12h), nunca o da turma.
+     *
+     * @return array<int, array> panel_id => dadosProva(), só painéis com prova pronta
+     */
+    private function provasMatriculado(Classes $classe, $panels, int $studentId): array
+    {
+        $temMatricula = Enrollment::where('student_id', $studentId)
+            ->where('classes_id', $classe->id)
+            ->where('status', 'checked')
+            ->exists();
+        if (! $classe->express || ! $temMatricula) {
+            return [];
+        }
+
+        $provas = [];
+        foreach ($panels as $p) {
+            $dados = $this->dadosProva($classe, $panels, $p, 'Curso Minissérie');
+            if ($dados['questoesProva']) {
+                $provas[(int) $p->id] = $dados;
+            }
+        }
+
+        return $provas;
     }
 
     /**
