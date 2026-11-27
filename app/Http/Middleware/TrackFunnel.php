@@ -35,6 +35,12 @@ class TrackFunnel
 
         $path = ltrim($request->path(), '/');
 
+        // Ambiente Fornecedores (prefixo ou subdomínio próprio) não é funil de venda do site.
+        $fornDominio = config('fornecedores.domain');
+        if (str_starts_with($path, config('fornecedores.prefix', 'fornecedores')) || ($fornDominio && $request->getHost() === $fornDominio)) {
+            return $response;
+        }
+
         // Ignora rotas administrativas e internas
         foreach (self::IGNORAR as $ignorar) {
             if (str_starts_with($path, $ignorar)) {

@@ -60,6 +60,8 @@ class Kernel extends HttpKernel
         'admin.can' => \App\Http\Middleware\HasAdminPermission::class,
         'subscriber' => \App\Http\Middleware\EnsureSubscriber::class,
         'amai.papel' => \App\Http\Middleware\AmaiPapel::class,
+        'forn.auth'  => \App\Http\Middleware\Fornecedores\Autenticar::class,
+        'forn.papel' => \App\Http\Middleware\Fornecedores\Papel::class,
         'auth.basic' => \Illuminate\Auth\Middleware\AuthenticateWithBasicAuth::class,
         'auth.session' => \Illuminate\Session\Middleware\AuthenticateSession::class,
         'cache.headers' => \Illuminate\Http\Middleware\SetCacheHeaders::class,

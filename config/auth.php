@@ -40,6 +40,12 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // Ambiente Fornecedores Unyflex Digital (tabela própria forn_usuarios; não usa users/power).
+        'fornecedores' => [
+            'driver' => 'session',
+            'provider' => 'fornecedores',
+        ],
     ],
 
     /*
@@ -63,6 +69,11 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => App\Models\User::class,
+        ],
+
+        'fornecedores' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\Fornecedores\Usuario::class,
         ],
 
         // 'users' => [
@@ -94,6 +105,13 @@ return [
         'users' => [
             'provider' => 'users',
             'table' => 'password_reset_tokens',
+            'expire' => 60,
+            'throttle' => 60,
+        ],
+
+        'fornecedores' => [
+            'provider' => 'fornecedores',
+            'table' => 'forn_password_resets',
             'expire' => 60,
             'throttle' => 60,
         ],

@@ -1,0 +1,102 @@
+@extends('layouts.fornecedores')
+@section('title', 'Contratação')
+@php use App\Services\Fornecedores\Formatador as F; @endphp
+
+@section('content')
+    <div class="fx-page-head">
+        <div style="max-width:900px">
+            <div class="fx-eyebrow"><a href="{{ route('forn.contratacoes.index') }}" class="text-decoration-none">Contratações</a> · <span class="fx-mono">{{ $c->numero_controle_pncp }}</span></div>
+            <h1 style="font-size:24px">{{ \Illuminate\Support\Str::limit($c->objeto ?: 'Contratação sem objeto informado', 220) }}</h1>
+            <p>{{ $c->orgao_nome }} · {{ $c->municipio }}{{ $c->uf ? '/'.$c->uf : '' }}</p>
+        </div>
+        <div class="fx-actions">
+            @if ($c->urlPncp())
+                <a href="{{ $c->urlPncp() }}" target="_blank" rel="noopener" class="btn btn-outline-gold"><i data-lucide="external-link"></i> Ver no PNCP</a>
+            @endif
+        </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-4">
+            <div class="fx-card h-100">
+                <div class="fx-card__head"><h2>Dados</h2></div>
+                <div class="fx-card__body">
+                    <dl class="fx-dl">
+                        <dt>Publicação</dt><dd>{{ F::dataHora($c->data_publicacao) }}</dd>
+                        <dt>Modalidade</dt><dd>{{ $c->modalidadeLabel() }}</dd>
+                        <dt>Situação</dt><dd>{{ $c->situacao ?: '—' }}</dd>
+                        <dt>Estimado</dt><dd>{{ F::moeda($c->valor_estimado) }}</dd>
+                        <dt>Homologado</dt><dd class="fw-bold">{{ F::moeda($c->valor_homologado) }}</dd>
+                        <dt>Órgão</dt><dd>{{ $c->orgao_nome ?: '—' }}<div class="small fx-muted">{{ F::cnpj($c->orgao_cnpj) }}</div></dd>
+                        <dt>Compra</dt><dd>{{ $c->sequencial_compra ?: '—' }}/{{ $c->ano_compra ?: '—' }}</dd>
+                        <dt>Atas</dt><dd>{{ $c->atas_processadas ? 'Processadas' : 'Não processadas (Fase 3)' }}</dd>
+                        @if ($c->busca)
+                            <dt>1ª busca</dt><dd><a href="{{ route('forn.buscas.show', $c->busca) }}">#{{ $c->busca->id }} · {{ $c->busca->localLabel() }}</a></dd>
+                        @endif
+                        @if ($c->buscas->count() > 1)
+                            <dt>Também em</dt>
+                            <dd>
+                                @foreach ($c->buscas->where('id', '!=', $c->busca_id) as $outra)
+                                    <a href="{{ route('forn.buscas.show', $outra) }}">#{{ $outra->id }}</a>@if (! $loop->last), @endif
+                                @endforeach
+                            </dd>
+                        @endif
+                    </dl>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-8">
+            <div class="fx-card h-100">
+                <div class="fx-card__head"><h2>Objeto</h2></div>
+                <div class="fx-card__body"><p class="mb-0" style="white-space:pre-line">{{ $c->objeto ?: '—' }}</p></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="fx-card">
+        <div class="fx-card__head">
+            <h2>Itens e fornecedores</h2>
+            <small>{{ F::numero($c->itens->count()) }} item(ns) · {{ F::numero($c->participacoes->count()) }} participação(ões)</small>
+        </div>
+        @if ($c->itens->isEmpty() && $c->participacoes->isEmpty())
+            <div class="fx-empty"><div class="fx-empty__icon"><i data-lucide="list"></i></div><strong>Sem itens registrados</strong>O PNCP não retornou itens para esta contratação.</div>
+        @else
+            <div class="table-responsive">
+                <table class="table fx-table align-middle">
+                    <thead><tr><th>Item</th><th>Descrição</th><th class="text-end">Qtd.</th><th class="text-end">Estimado</th><th>Situação</th><th>Fornecedor(es)</th></tr></thead>
+                    <tbody>
+                    @foreach ($c->itens as $item)
+                        @php $parts = $participacoesPorItem->get($item->numero_item, collect()); @endphp
+                        <tr>
+                            <td class="fx-mono">{{ $item->numero_item }}</td>
+                            <td style="min-width:260px"><span class="fx-clamp">{{ $item->descricao ?: '—' }}</span></td>
+                            <td class="text-end small">{{ $item->quantidade !== null ? F::numero($item->quantidade, 0) : '—' }} <span class="fx-muted">{{ $item->unidade_medida }}</span></td>
+                            <td class="text-end small text-nowrap">{{ F::moeda($item->valor_total) }}</td>
+                            <td class="small">{{ $item->situacao ?: '—' }}</td>
+                            <td style="min-width:240px">
+                                @forelse ($parts as $p)
+                                    <div class="mb-1">
+                                        <a class="fw-semibold text-decoration-none" href="{{ route('forn.empresas.show', $p->empresa_id) }}">{{ $p->empresa?->nomeExibicao() }}</a>
+                                        @include('fornecedores._partials.status', ['status' => $p->situacao])
+                                        <div class="small fx-muted">{{ F::moeda($p->valor_homologado) }}@if ($p->ordem_classificacao) · {{ $p->ordem_classificacao }}º lugar @endif</div>
+                                    </div>
+                                @empty
+                                    <span class="small fx-muted">—</span>
+                                @endforelse
+                            </td>
+                        </tr>
+                    @endforeach
+                    @foreach ($participacoesPorItem->get(0, collect()) as $p)
+                        <tr>
+                            <td class="fx-mono">—</td>
+                            <td class="small fx-muted" colspan="4">Participação na contratação inteira</td>
+                            <td><a class="fw-semibold text-decoration-none" href="{{ route('forn.empresas.show', $p->empresa_id) }}">{{ $p->empresa?->nomeExibicao() }}</a>
+                                @include('fornecedores._partials.status', ['status' => $p->situacao])</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </div>
+@endsection

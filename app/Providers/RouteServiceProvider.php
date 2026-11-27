@@ -22,6 +22,22 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
 
+        // Callbacks do n8n do ambiente Fornecedores (/api/n8n/fornecedores/*). Substitui o
+        // limiter "api" só nessas rotas (ver routes/api.php). Com o segredo correto, a chave é o
+        // hash do segredo (não o IP, que no n8n pode variar); sem ele, cai num balde por IP
+        // bem menor, para que tentativas com segredo errado não usem o limite alto.
+        RateLimiter::for('forn-n8n', function (Request $request) {
+            $segredo = (string) config('fornecedores.n8n.secret', '');
+            $recebido = (string) $request->header('X-Webhook-Secret', '');
+
+            if ($segredo !== '' && $recebido !== '' && hash_equals($segredo, $recebido)) {
+                return Limit::perMinute((int) config('fornecedores.n8n.rate_limit', 600))
+                    ->by('forn-n8n:'.hash('sha256', $segredo));
+            }
+
+            return Limit::perMinute(30)->by('forn-n8n-ip:'.$request->ip());
+        });
+
         $this->routes(function () {
             Route::middleware('api')
                 ->prefix('api')

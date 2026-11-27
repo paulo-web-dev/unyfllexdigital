@@ -1,0 +1,62 @@
+/* ==========================================================================
+   Fornecedores Unyflex Digital — tokens (identidade dourada)
+   Fonte: docs/fornecedores/CONTEXTO_FORNECEDORES.md §3
+   ========================================================================== */
+:root {
+  /* Dourado */
+  --forn-gold-700: #8A6D12;
+  --forn-gold-600: #A9871C;
+  --forn-gold-500: #C9A227;
+  --forn-gold-400: #D8B648;
+  --forn-gold-300: #E6C866;
+  --forn-gold-100: #F7EFD2;
+  --forn-gold-50:  #FBF7E8;
+  --forn-gold-grad: linear-gradient(135deg, #E6C866 0%, #C9A227 48%, #8A6D12 100%);
+
+  /* Tinta (escuros) */
+  --forn-ink-900: #121110;
+  --forn-ink-800: #1C1A16;
+  --forn-ink-700: #2A2720;
+  --forn-ink-600: #3A362D;
+
+  /* Superfícies e texto */
+  --forn-surface: #FAF8F2;
+  --forn-card: #FFFFFF;
+  --forn-text: #2A2620;
+  --forn-muted: #7A7266;
+  --forn-border: #ECE6D6;
+  --forn-border-strong: #DCD3BC;
+
+  /* Sobre fundo escuro */
+  --forn-on-dark: #EDE8DC;
+  --forn-on-dark-muted: #9C9483;
+
+  /* Semânticas (status — nunca dourado) */
+  --forn-success: #1F8A5B;
+  --forn-success-bg: #E5F4EC;
+  --forn-warning: #B4690E;
+  --forn-warning-bg: #FDF1DF;
+  --forn-danger: #C0392B;
+  --forn-danger-bg: #FBE7E4;
+  --forn-info: #2F6FB3;
+  --forn-info-bg: #E6EFF9;
+  --forn-neutral: #6B6559;
+  --forn-neutral-bg: #F0EDE6;
+
+  /* Forma */
+  --forn-radius-sm: 8px;
+  --forn-radius: 12px;
+  --forn-radius-lg: 18px;
+  --forn-shadow-sm: 0 1px 2px rgba(18, 17, 16, .05);
+  --forn-shadow: 0 1px 2px rgba(18, 17, 16, .04), 0 8px 24px -12px rgba(18, 17, 16, .14);
+  --forn-shadow-gold: 0 6px 20px -8px rgba(201, 162, 39, .55);
+
+  /* Tipografia */
+  --forn-font: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --forn-font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --forn-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Layout */
+  --forn-sidebar-w: 264px;
+  --forn-topbar-h: 64px;
+}

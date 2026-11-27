@@ -40,6 +40,74 @@ use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\WebhookController;
 use Illuminate\Support\Facades\Route;
 
+// ══════════════════════════════════════════════════════════════════════════
+// FORNECEDORES UNYFLEX DIGITAL — ambiente isolado (guard "fornecedores", tabelas forn_*)
+// Especificação: docs/fornecedores/CONTEXTO_FORNECEDORES.md
+// Sem FORNECEDORES_DOMAIN → prefixo /fornecedores. Com domínio → Route::domain(), sem prefixo.
+// Fica NO TOPO de propósito: no modo domínio, precisa casar antes das rotas sem domínio
+// (ex.: /login do AVA). Todos os nomes começam com "forn." (nenhum colide com o restante).
+// ══════════════════════════════════════════════════════════════════════════
+$fornRotas = Route::name('forn.');
+if ($fornDominio = config('fornecedores.domain')) {
+    $fornRotas->domain($fornDominio);
+} else {
+    $fornRotas->prefix(config('fornecedores.prefix', 'fornecedores'));
+}
+$fornRotas->group(function () {
+    $f = 'App\\Http\\Controllers\\Fornecedores\\';
+
+    // Autenticação (guard fornecedores)
+    Route::get('/login', [$f.'AuthController', 'showLogin'])->name('login');
+    Route::post('/login', [$f.'AuthController', 'login'])->name('login.submit');
+    Route::get('/esqueci-senha', [$f.'AuthController', 'showForgotPassword'])->name('password.request');
+    Route::post('/esqueci-senha', [$f.'AuthController', 'sendResetLink'])->name('password.email');
+    Route::get('/redefinir-senha/{token}', [$f.'AuthController', 'showResetPassword'])->name('password.reset');
+    Route::post('/redefinir-senha', [$f.'AuthController', 'resetPassword'])->name('password.update');
+
+    Route::middleware('forn.auth')->group(function () use ($f) {
+        Route::post('/logout', [$f.'AuthController', 'logout'])->name('logout');
+        Route::get('/', [$f.'DashboardController', 'index'])->name('dashboard');
+
+        // Empresas — todos (vendedor: só leitura; tudo aqui é leitura na Fase 1)
+        Route::get('/empresas', [$f.'EmpresaController', 'index'])->name('empresas.index');
+        Route::get('/empresas/{empresa}', [$f.'EmpresaController', 'show'])->name('empresas.show')->whereNumber('empresa');
+
+        // Comercial — Fase 2 (em construção)
+        Route::get('/leads', $f.'EmConstrucaoController')->defaults('modulo', 'leads')->name('leads.index');
+        Route::get('/rotas', $f.'EmConstrucaoController')->defaults('modulo', 'rotas')->name('rotas.index');
+        Route::get('/agenda', $f.'EmConstrucaoController')->defaults('modulo', 'agenda')->name('agenda.index');
+
+        // Coleta e operação — admin e gestor
+        Route::middleware('forn.papel:admin,gestor')->group(function () use ($f) {
+            Route::get('/buscas', [$f.'BuscaController', 'index'])->name('buscas.index');
+            Route::get('/buscas/nova', [$f.'BuscaController', 'create'])->name('buscas.create');
+            Route::post('/buscas', [$f.'BuscaController', 'store'])->name('buscas.store');
+            Route::get('/buscas/{busca}', [$f.'BuscaController', 'show'])->name('buscas.show')->whereNumber('busca');
+            Route::post('/buscas/{busca}/retomar', [$f.'BuscaController', 'retomar'])->name('buscas.retomar')->whereNumber('busca');
+            Route::post('/buscas/{busca}/reprocessar', [$f.'BuscaController', 'reprocessar'])->name('buscas.reprocessar')->whereNumber('busca');
+
+            Route::get('/contratacoes', [$f.'ContratacaoController', 'index'])->name('contratacoes.index');
+            Route::get('/contratacoes/{contratacao}', [$f.'ContratacaoController', 'show'])->name('contratacoes.show')->whereNumber('contratacao');
+
+            Route::get('/execucoes', [$f.'ExecucaoController', 'index'])->name('execucoes.index');
+            Route::get('/execucoes/{execucao}', [$f.'ExecucaoController', 'show'])->name('execucoes.show')->whereNumber('execucao');
+        });
+
+        // Administração — só admin
+        Route::middleware('forn.papel:admin')->group(function () use ($f) {
+            Route::get('/usuarios', [$f.'UsuarioController', 'index'])->name('usuarios.index');
+            Route::get('/usuarios/novo', [$f.'UsuarioController', 'create'])->name('usuarios.create');
+            Route::post('/usuarios', [$f.'UsuarioController', 'store'])->name('usuarios.store');
+            Route::get('/usuarios/{usuario}/editar', [$f.'UsuarioController', 'edit'])->name('usuarios.edit')->whereNumber('usuario');
+            Route::put('/usuarios/{usuario}', [$f.'UsuarioController', 'update'])->name('usuarios.update')->whereNumber('usuario');
+
+            Route::get('/integracoes', $f.'EmConstrucaoController')->defaults('modulo', 'integracoes')->name('integracoes.index');
+            Route::get('/configuracoes', $f.'EmConstrucaoController')->defaults('modulo', 'configuracoes')->name('configuracoes.index');
+        });
+    });
+});
+unset($fornRotas, $fornDominio);
+
 // ── Site ──────────────────────────────────────────────────────────────────
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/minisseries', [CursoController::class, 'index'])->name('cursos');

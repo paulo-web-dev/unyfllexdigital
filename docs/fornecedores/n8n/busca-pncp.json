@@ -1,0 +1,338 @@
+{
+  "name": "Fornecedores · Busca PNCP",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fornecedores/busca-pncp",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "0f0a0001-0000-4000-8000-000000000001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "6c1d2f3e-4b5a-4c6d-8e7f-90a1b2c3d4e5",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURAR",
+          "name": "Fornecedores · X-Webhook-Secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Recebe o payload do Laravel (BuscaService) e monta o estado do loop.\n// Retomada: pula modalidades com progresso.ok e continua de progresso[m].pagina + 1.\nconst entrada = $input.first().json;\nconst b = entrada.body ?? entrada;\n\nif (!b.busca_id || !b.filtros || !Array.isArray(b.modalidades) || !b.callbacks) {\n  throw new Error('Payload inválido: esperado busca_id, filtros, modalidades e callbacks.');\n}\n\nconst modalidades = b.modalidades.map(Number).filter((m) => m > 0);\nconst progresso = b.progresso || {};\n\nfunction proximo(i) {\n  while (i < modalidades.length) {\n    const p = progresso[String(modalidades[i])];\n    if (!(p && p.ok)) return { i, pagina: (p && p.pagina ? Number(p.pagina) : 0) + 1 };\n    i++;\n  }\n  return { i, pagina: 1 };\n}\n\nconst cursor = proximo(0);\n\nreturn [{\n  json: {\n    estado: {\n      busca_id: b.busca_id,\n      execucao_id: b.execucao_id ?? null,\n      filtros: b.filtros,\n      modalidades,\n      progresso,\n      tamanho_pagina: Math.min(50, Math.max(10, Number(b.tamanho_pagina) || 20)),\n      callbacks: b.callbacks,\n      cursor,\n    },\n    fim: cursor.i >= modalidades.length,\n  },\n}];\n"
+      },
+      "id": "0f0a0001-0000-4000-8000-000000000002",
+      "name": "Preparar estado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "0f0a0001-0000-4000-8000-0000000000c1",
+              "leftValue": "={{ $json.fim }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0f0a0001-0000-4000-8000-000000000003",
+      "name": "Terminou?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Busca UMA página de contratações no PNCP e, para cada contratação, os itens e os\n// resultados (fornecedores homologados). Devolve o lote + o próximo cursor.\n//\n// Contrato confirmado na OpenAPI \"API PNCP CONSULTA\" (pncp.gov.br/api/consulta/v3/api-docs):\n//   GET /api/consulta/v1/contratacoes/publicacao\n//   obrigatórios: dataInicial, dataFinal (AAAAMMDD), codigoModalidadeContratacao, pagina\n//   opcionais:    uf, codigoMunicipioIbge, tamanhoPagina (10–50)\n//   resposta:     { data[], totalRegistros, totalPaginas, numeroPagina, paginasRestantes, empty }\n// [CONFIRMAR] itens/resultados (API de integração /api/pncp, GETs públicos):\n//   GET /api/pncp/v1/orgaos/{cnpj}/compras/{ano}/{sequencial}/itens?pagina=&tamanhoPagina=\n//   GET /api/pncp/v1/orgaos/{cnpj}/compras/{ano}/{sequencial}/itens/{numeroItem}/resultados\n//   — se a lista de itens vem paginada ou como array simples; o código aceita os dois formatos.\n// [CONFIRMAR] busca sem resultado: 204 sem corpo ou 200 com data [] — os dois são tratados.\n// [CONFIRMAR] this.helpers.httpRequest e setTimeout disponíveis no Code node da sua versão do n8n.\n\nconst BASE_CONSULTA = 'https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao';\nconst BASE_PNCP = 'https://pncp.gov.br/api/pncp/v1/orgaos';\nconst PAUSA_MS = 250;        // gentileza com a API entre chamadas\nconst TENTATIVAS = 3;        // retry por chamada ao PNCP\nconst ITENS_POR_PAGINA = 100;\n\nconst helpers = this.helpers;\nconst dormir = (ms) => new Promise((r) => setTimeout(r, ms));\nconst lista = (x) => (Array.isArray(x) ? x : (x && Array.isArray(x.data) ? x.data : []));\n\nasync function getJson(url, qs, opcoes = {}) {\n  let ultimoErro;\n  for (let t = 1; t <= TENTATIVAS; t++) {\n    try {\n      const resp = await helpers.httpRequest({\n        method: 'GET', url, qs, json: true, timeout: 60000,\n        returnFullResponse: true, ignoreHttpStatusErrors: true,\n        headers: { accept: 'application/json' },\n      });\n      const s = Number(resp.statusCode);\n      if (s === 204) return null;\n      if (s === 404 && opcoes.aceita404) return null;\n      if (s >= 200 && s < 300) return resp.body || null;\n      if (s === 429 || s >= 500) throw new Error(`HTTP ${s}`);\n      const e = new Error(`PNCP respondeu HTTP ${s} em ${url}: ${JSON.stringify(resp.body).slice(0, 300)}`);\n      e.definitivo = true;\n      throw e;\n    } catch (err) {\n      ultimoErro = err;\n      if (err.definitivo) throw err;\n      if (t < TENTATIVAS) await dormir(2000 * t * t); // 2 s, 8 s\n    }\n  }\n  throw new Error(`PNCP falhou após ${TENTATIVAS} tentativas (${url}): ${ultimoErro && ultimoErro.message}`);\n}\n\nconst estado = $input.first().json.estado;\nconst { filtros, modalidades, progresso, tamanho_pagina: tamanho } = estado;\nconst modalidade = modalidades[estado.cursor.i];\nconst pagina = estado.cursor.pagina;\n\nconst qs = {\n  dataInicial: filtros.data_inicial,\n  dataFinal: filtros.data_final,\n  codigoModalidadeContratacao: modalidade,\n  pagina,\n  tamanhoPagina: tamanho,\n};\nif (filtros.uf) qs.uf = filtros.uf;\nif (filtros.codigo_ibge) qs.codigoMunicipioIbge = filtros.codigo_ibge;\n\nconst resp = await getJson(BASE_CONSULTA, qs);\nconst contratacoes = lista(resp);\nconst totalPaginas = resp && resp.totalPaginas != null ? Number(resp.totalPaginas) : (contratacoes.length ? pagina : 0);\n\nfor (const c of contratacoes) {\n  c.itens = [];\n  const cnpj = c.orgaoEntidade && c.orgaoEntidade.cnpj;\n  const ano = c.anoCompra;\n  const seq = c.sequencialCompra;\n  if (!cnpj || !ano || !seq) continue;\n\n  for (let p = 1; p <= 50; p++) {\n    await dormir(PAUSA_MS);\n    const r = await getJson(`${BASE_PNCP}/${cnpj}/compras/${ano}/${seq}/itens`, { pagina: p, tamanhoPagina: ITENS_POR_PAGINA }, { aceita404: true });\n    const itens = lista(r);\n    c.itens.push(...itens);\n    if (itens.length < ITENS_POR_PAGINA) break;\n  }\n\n  for (const item of c.itens) {\n    item.resultados = [];\n    if (item.temResultado === false || !item.numeroItem) continue;\n    await dormir(PAUSA_MS);\n    const r = await getJson(`${BASE_PNCP}/${cnpj}/compras/${ano}/${seq}/itens/${item.numeroItem}/resultados`, {}, { aceita404: true });\n    item.resultados = lista(r);\n  }\n}\n\n// Próximo cursor: próxima página da mesma modalidade, ou primeira página pendente da próxima.\nfunction proximo(i) {\n  while (i < modalidades.length) {\n    const p = progresso[String(modalidades[i])];\n    if (!(p && p.ok)) return { i, pagina: (p && p.pagina ? Number(p.pagina) : 0) + 1 };\n    i++;\n  }\n  return { i, pagina: 1 };\n}\nconst cursor = pagina < totalPaginas ? { i: estado.cursor.i, pagina: pagina + 1 } : proximo(estado.cursor.i + 1);\n\nreturn [{\n  json: {\n    estado: { ...estado, cursor },\n    fim: cursor.i >= modalidades.length,\n    resumo: { modalidade, pagina, total_paginas: totalPaginas, contratacoes: contratacoes.length },\n    lote: {\n      busca_id: estado.busca_id,\n      execucao_id: estado.execucao_id,\n      modalidade,\n      pagina,\n      total_paginas: totalPaginas,\n      contratacoes,\n    },\n  },\n}];\n"
+      },
+      "id": "0f0a0001-0000-4000-8000-000000000004",
+      "name": "Buscar página PNCP",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        400
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.estado.callbacks.lote }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.lote) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "0f0a0001-0000-4000-8000-000000000005",
+      "name": "Enviar lote ao Laravel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        920,
+        380
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURAR",
+          "name": "Fornecedores · X-Webhook-Secret"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Depois que o Laravel confirmou o lote, devolve o estado (com o novo cursor) para o loop.\nconst r = $('Buscar página PNCP').item.json;\nreturn [{ json: { estado: r.estado, fim: r.fim } }];\n"
+      },
+      "id": "0f0a0001-0000-4000-8000-000000000006",
+      "name": "Próximo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1160,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Preparar estado').first().json.estado.callbacks.concluida }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ busca_id: $('Preparar estado').first().json.estado.busca_id, execucao_id: $('Preparar estado').first().json.estado.execucao_id, mensagem: 'Concluída pelo workflow busca-pncp' }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "0f0a0001-0000-4000-8000-000000000007",
+      "name": "Avisar conclusão",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        160
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURAR",
+          "name": "Fornecedores · X-Webhook-Secret"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Monta o payload do callback de erro a partir de qualquer saída de erro do fluxo.\nconst base = $('Preparar estado').first().json.estado;\nconst j = $input.first().json || {};\n\nlet mensagem = 'Erro não identificado no workflow busca-pncp.';\nif (typeof j.error === 'string') mensagem = j.error;\nelse if (j.error && j.error.message) mensagem = j.error.message;\nelse if (j.message) mensagem = j.message;\nelse if (j.error) mensagem = JSON.stringify(j.error);\n\nlet cursor = null;\ntry { cursor = $('Buscar página PNCP').item.json.resumo; } catch (e) { cursor = null; }\n\nconst payload = {\n  busca_id: base.busca_id,\n  execucao_id: base.execucao_id,\n  mensagem: String(mensagem).slice(0, 4000),\n  etapa: j.error && j.error.description ? String(j.error.description).slice(0, 100) : 'busca-pncp',\n  detalhes: j.error && typeof j.error === 'object' ? j.error : null,\n};\nif (cursor && cursor.modalidade) {\n  payload.modalidade = cursor.modalidade;\n  payload.pagina = cursor.pagina;\n}\nreturn [{ json: payload }];\n"
+      },
+      "id": "0f0a0001-0000-4000-8000-000000000008",
+      "name": "Montar erro",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1160,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Preparar estado').first().json.estado.callbacks.erro }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "0f0a0001-0000-4000-8000-000000000009",
+      "name": "Avisar erro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1380,
+        600
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURAR",
+          "name": "Fornecedores · X-Webhook-Secret"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "content": "## Fornecedores · Busca PNCP\n\n**Credencial**: crie uma credencial *Header Auth* com **Name** `X-Webhook-Secret` e **Value** = `FORNECEDORES_N8N_SECRET` do Laravel. Use a MESMA credencial no Webhook e nos 3 nós HTTP.\n\n**URL do webhook** (produção) → `FORNECEDORES_N8N_WEBHOOK_BUSCA`.\n\nO n8n **nunca grava no MySQL**: cada página vira um POST em `/api/n8n/fornecedores/lote` (idempotente). Retry: 3 tentativas por chamada ao PNCP (no código) e por callback (nos nós HTTP).\n\n**[CONFIRMAR] ao testar**: formato da lista de itens (paginada x array), 204 x 200 vazio, e se o Code node da sua versão permite `this.helpers.httpRequest`.",
+        "height": 380,
+        "width": 460
+      },
+      "id": "0f0a0001-0000-4000-8000-00000000000a",
+      "name": "Leia-me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -120
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Preparar estado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar estado": {
+      "main": [
+        [
+          {
+            "node": "Terminou?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Terminou?": {
+      "main": [
+        [
+          {
+            "node": "Avisar conclusão",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Buscar página PNCP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar página PNCP": {
+      "main": [
+        [
+          {
+            "node": "Enviar lote ao Laravel",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Montar erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar lote ao Laravel": {
+      "main": [
+        [
+          {
+            "node": "Próximo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Montar erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Próximo": {
+      "main": [
+        [
+          {
+            "node": "Terminou?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar erro": {
+      "main": [
+        [
+          {
+            "node": "Avisar erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "executionTimeout": -1
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

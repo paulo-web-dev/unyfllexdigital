@@ -73,3 +73,18 @@ Route::post('/n8n/social/due', [SocialPublisherController::class, 'due'])
 // publicado: n8n devolve o resultado da publicação (marca publicado/falhou).
 Route::post('/n8n/social/publicado', [SocialPublisherController::class, 'publicado'])
     ->name('api.social.publicado');
+
+// ── Fornecedores Unyflex Digital — callbacks do workflow n8n busca-pncp ──
+// Sem CSRF (grupo 'api'); header X-Webhook-Secret validado com hash_equals no controller.
+// Segredo vazio na config (FORNECEDORES_N8N_SECRET) = 503: falha fechado.
+// Limite próprio (limiter "forn-n8n" em RouteServiceProvider): remove o throttle:api do grupo
+// só nestas rotas; o restante do grupo api continua com 60/min.
+Route::prefix('n8n/fornecedores')->name('api.forn.')
+    ->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class.':api')
+    ->middleware('throttle:forn-n8n')
+    ->group(function () {
+    $c = \App\Http\Controllers\Fornecedores\Api\CallbackPncpController::class;
+    Route::post('/lote', [$c, 'lote'])->name('lote');
+    Route::post('/concluida', [$c, 'concluida'])->name('concluida');
+    Route::post('/erro', [$c, 'erro'])->name('erro');
+});
