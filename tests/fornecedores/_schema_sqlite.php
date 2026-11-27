@@ -1,0 +1,99 @@
+<?php
+
+// Schema das baterias no SQLite (equivalente aos SQL de database/fornecedores, adaptado ao SQLite).
+// No banco isolado a bateria usa os SQL REAIS (ver _bootstrap.php::forn_teste_schema).
+
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+function forn_schema_sqlite(int $fase): void
+{
+    $s = Schema::connection('sqlite');
+
+    // ---- Fases 0 e 1 (001 + 002 + 003)
+    $s->create('forn_usuarios', function (Blueprint $t) {
+        $t->id(); $t->string('nome'); $t->string('email')->unique(); $t->string('password'); $t->string('papel')->default('vendedor');
+        $t->string('telefone')->nullable(); $t->string('ramal')->nullable(); $t->unsignedSmallInteger('meta_ligacoes_dia')->nullable();
+        $t->boolean('ativo')->default(true); $t->rememberToken(); $t->timestamp('ultimo_login_em')->nullable(); $t->timestamps();
+    });
+    $s->create('forn_password_resets', function (Blueprint $t) {
+        $t->string('email')->primary(); $t->string('token'); $t->timestamp('created_at')->nullable();
+    });
+    $s->create('forn_buscas', function (Blueprint $t) {
+        $t->id(); $t->unsignedBigInteger('usuario_id')->nullable(); $t->string('fonte')->default('pncp'); $t->string('uf', 2);
+        $t->string('codigo_ibge', 7)->nullable(); $t->string('municipio_nome')->nullable(); $t->date('data_inicial'); $t->date('data_final');
+        $t->unsignedSmallInteger('modalidade')->nullable(); $t->json('modalidades')->nullable(); $t->json('progresso')->nullable();
+        $t->string('status')->default('pendente'); $t->text('erro_mensagem')->nullable();
+        foreach (['ultima_pagina_processada', 'total_paginas', 'total_contratacoes', 'total_empresas_novas'] as $c) {
+            $t->unsignedInteger($c)->default(0);
+        }
+        $t->timestamp('iniciada_em')->nullable(); $t->timestamp('ultimo_lote_em')->nullable(); $t->timestamp('concluida_em')->nullable(); $t->timestamps();
+    });
+    $s->create('forn_contratacoes', function (Blueprint $t) {
+        $t->id(); $t->string('numero_controle_pncp', 60)->unique(); $t->unsignedBigInteger('busca_id')->nullable(); $t->string('orgao_cnpj', 14)->nullable();
+        $t->string('orgao_nome')->nullable(); $t->unsignedSmallInteger('ano_compra')->nullable(); $t->unsignedInteger('sequencial_compra')->nullable();
+        $t->string('uf', 2)->nullable(); $t->string('municipio')->nullable(); $t->string('codigo_ibge', 7)->nullable(); $t->unsignedSmallInteger('modalidade')->nullable();
+        $t->string('modalidade_nome')->nullable(); $t->text('objeto')->nullable(); $t->decimal('valor_estimado', 18, 2)->nullable(); $t->decimal('valor_homologado', 18, 2)->nullable();
+        $t->dateTime('data_publicacao')->nullable(); $t->string('situacao')->nullable(); $t->boolean('atas_processadas')->default(false); $t->json('payload')->nullable(); $t->timestamps();
+    });
+    $s->create('forn_contratacao_itens', function (Blueprint $t) {
+        $t->id(); $t->unsignedBigInteger('contratacao_id'); $t->unsignedInteger('numero_item'); $t->text('descricao')->nullable(); $t->decimal('quantidade', 18, 4)->nullable();
+        $t->string('unidade_medida')->nullable(); $t->decimal('valor_unitario_estimado', 18, 4)->nullable(); $t->decimal('valor_total', 18, 2)->nullable();
+        $t->string('situacao')->nullable(); $t->boolean('tem_resultado')->default(false); $t->timestamps(); $t->unique(['contratacao_id', 'numero_item']);
+    });
+    $s->create('forn_empresas', function (Blueprint $t) {
+        $t->id(); $t->string('cnpj', 14)->unique();
+        foreach (['razao_social', 'nome_fantasia', 'cnae_principal', 'porte', 'uf', 'municipio', 'telefone', 'email'] as $c) {
+            $t->string($c)->nullable();
+        }
+        $t->date('data_abertura')->nullable(); $t->boolean('is_mei')->default(false); $t->timestamp('enriquecida_em')->nullable(); $t->timestamps();
+    });
+    $s->create('forn_participacoes', function (Blueprint $t) {
+        $t->id(); $t->unsignedBigInteger('empresa_id'); $t->unsignedBigInteger('contratacao_id'); $t->unsignedInteger('numero_item')->default(0);
+        $t->string('situacao')->default('participante'); $t->text('motivo')->nullable(); $t->unsignedSmallInteger('ordem_classificacao')->nullable();
+        $t->decimal('valor_proposta', 18, 2)->nullable(); $t->decimal('valor_homologado', 18, 2)->nullable(); $t->string('origem')->default('api_pncp');
+        $t->unsignedBigInteger('revisado_por')->nullable(); $t->timestamps(); $t->unique(['empresa_id', 'contratacao_id', 'numero_item']);
+    });
+    $s->create('forn_execucoes', function (Blueprint $t) {
+        $t->id(); $t->string('tipo'); $t->string('referencia_tipo')->nullable(); $t->unsignedBigInteger('referencia_id')->nullable(); $t->string('workflow')->nullable();
+        $t->string('status')->default('rodando'); $t->timestamp('iniciada_em')->nullable(); $t->timestamp('finalizada_em')->nullable(); $t->unsignedInteger('duracao_ms')->nullable();
+        $t->string('modelo_ia')->nullable(); $t->unsignedInteger('tokens_entrada')->nullable(); $t->unsignedInteger('tokens_saida')->nullable();
+        $t->decimal('custo_estimado', 12, 6)->nullable(); $t->mediumText('resumo')->nullable(); $t->text('erro')->nullable(); $t->timestamps();
+    });
+    $s->create('forn_busca_contratacoes', function (Blueprint $t) {
+        $t->id(); $t->unsignedBigInteger('busca_id'); $t->unsignedBigInteger('contratacao_id'); $t->timestamp('created_at')->nullable(); $t->unique(['busca_id', 'contratacao_id']);
+    });
+
+    if ($fase < 2) {
+        return;
+    }
+
+    // ---- Fase 2 (004)
+    $s->table('forn_empresas', function (Blueprint $t) {
+        $t->string('telefone2')->nullable(); $t->boolean('telefone_invalido')->default(false); $t->boolean('telefone2_invalido')->default(false);
+        $t->string('situacao_cadastral')->nullable(); $t->string('cnae_descricao')->nullable(); $t->string('natureza_juridica')->nullable(); $t->string('codigo_ibge', 7)->nullable();
+        $t->string('enriquecimento_status')->default('pendente'); $t->unsignedTinyInteger('enriquecimento_tentativas')->default(0); $t->string('fonte_enriquecimento')->nullable();
+        $t->string('enriquecimento_erro', 500)->nullable(); $t->timestamp('enriquecimento_solicitado_em')->nullable(); $t->timestamp('enriquecimento_reservado_em')->nullable();
+    });
+    $s->create('forn_leads', function (Blueprint $t) {
+        $t->id(); $t->unsignedBigInteger('empresa_id')->unique(); $t->string('etapa')->default('novo'); $t->unsignedTinyInteger('score')->default(0);
+        $t->string('motivo_score', 600)->nullable(); $t->unsignedBigInteger('responsavel_id')->nullable(); $t->timestamp('proxima_acao_em')->nullable();
+        $t->string('motivo_perda')->nullable(); $t->decimal('valor_potencial', 12, 2)->nullable(); $t->timestamp('ultimo_contato_em')->nullable();
+        $t->timestamp('primeiro_atendimento_em')->nullable(); $t->timestamp('etapa_alterada_em')->nullable(); $t->timestamps();
+    });
+    $s->create('forn_lead_atividades', function (Blueprint $t) {
+        $t->id(); $t->unsignedBigInteger('lead_id'); $t->unsignedBigInteger('usuario_id')->nullable(); $t->string('tipo'); $t->string('resultado')->nullable();
+        $t->text('descricao')->nullable(); $t->timestamp('agendado_para')->nullable(); $t->timestamp('concluido_em')->nullable(); $t->timestamps();
+    });
+    $s->create('forn_rotas', function (Blueprint $t) {
+        $t->id(); $t->unsignedBigInteger('vendedor_id'); $t->date('data'); $t->string('status')->default('rascunho'); $t->unsignedSmallInteger('meta_ligacoes')->default(0);
+        $t->unsignedBigInteger('gerada_por')->nullable(); $t->timestamp('liberada_em')->nullable(); $t->timestamps(); $t->unique(['vendedor_id', 'data']);
+    });
+    $s->create('forn_rota_itens', function (Blueprint $t) {
+        $t->id(); $t->unsignedBigInteger('rota_id'); $t->unsignedBigInteger('lead_id'); $t->unsignedSmallInteger('ordem')->default(0); $t->string('status')->default('pendente');
+        $t->string('motivo_inclusao')->nullable(); $t->unsignedBigInteger('atividade_id')->nullable(); $t->timestamps(); $t->unique(['rota_id', 'lead_id']);
+    });
+    $s->create('forn_config', function (Blueprint $t) {
+        $t->id(); $t->string('chave')->unique(); $t->json('valor')->nullable(); $t->unsignedBigInteger('atualizado_por')->nullable(); $t->timestamps();
+    });
+}
