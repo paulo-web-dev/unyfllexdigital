@@ -56,16 +56,16 @@
     <div class="fx-card">
         <div class="fx-card__head">
             <h2>Itens e fornecedores</h2>
-            <small>{{ F::numero($c->itens->count()) }} item(ns) · {{ F::numero($c->participacoes->count()) }} participação(ões)</small>
+            <small>{{ F::numero($c->itensEmOrdem->count()) }} item(ns) · {{ F::numero($c->participacoes->count()) }} participação(ões)</small>
         </div>
-        @if ($c->itens->isEmpty() && $c->participacoes->isEmpty())
+        @if ($c->itensEmOrdem->isEmpty() && $c->participacoes->isEmpty())
             <div class="fx-empty"><div class="fx-empty__icon"><i data-lucide="list"></i></div><strong>Sem itens registrados</strong>O PNCP não retornou itens para esta contratação.</div>
         @else
             <div class="table-responsive">
                 <table class="table fx-table align-middle">
                     <thead><tr><th>Item</th><th>Descrição</th><th class="text-end">Qtd.</th><th class="text-end">Estimado</th><th>Situação</th><th>Fornecedor(es)</th></tr></thead>
                     <tbody>
-                    @foreach ($c->itens as $item)
+                    @foreach ($c->itensEmOrdem as $item)
                         @php $parts = $participacoesPorItem->get($item->numero_item, collect()); @endphp
                         <tr>
                             <td class="fx-mono">{{ $item->numero_item }}</td>

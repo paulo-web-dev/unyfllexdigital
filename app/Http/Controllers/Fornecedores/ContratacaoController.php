@@ -24,7 +24,7 @@ class ContratacaoController extends Controller
 
     public function show(Contratacao $contratacao)
     {
-        $contratacao->load(['itens', 'busca', 'buscas', 'participacoes.empresa']);
+        $contratacao->load(['itensEmOrdem', 'busca', 'buscas', 'participacoes.empresa']);
 
         return view('fornecedores.contratacoes.show', [
             'c' => $contratacao,

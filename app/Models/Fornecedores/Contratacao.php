@@ -49,9 +49,16 @@ class Contratacao extends Model
             ->where('bc.busca_id', $buscaId));
     }
 
+    /** Itens SEM ordenação (segura para agregações no MySQL 8 com ONLY_FULL_GROUP_BY). */
     public function itens(): HasMany
     {
-        return $this->hasMany(ContratacaoItem::class, 'contratacao_id')->orderBy('numero_item');
+        return $this->hasMany(ContratacaoItem::class, 'contratacao_id');
+    }
+
+    /** Itens por número — só para listar/iterar, nunca para agregar. */
+    public function itensEmOrdem(): HasMany
+    {
+        return $this->itens()->orderBy('numero_item');
     }
 
     public function participacoes(): HasMany

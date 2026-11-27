@@ -156,7 +156,7 @@ class RotaService
 
     public function itemAtual(Rota $rota): ?RotaItem
     {
-        return $rota->itens()->where('status', 'pendente')->with(['lead.empresa'])->first();
+        return $rota->itensEmOrdem()->where('status', 'pendente')->with(['lead.empresa'])->first();
     }
 
     /** Resultado de um item: cria a atividade (com as regras de etapa) e marca o item como feito. */
@@ -186,7 +186,7 @@ class RotaService
     {
         $max = (int) $rota->itens()->max('ordem');
         $n = 0;
-        foreach ($rota->itens()->where('status', 'pulado')->get() as $item) {
+        foreach ($rota->itensEmOrdem()->where('status', 'pulado')->get() as $item) {
             $item->forceFill(['status' => 'pendente', 'ordem' => $max + ++$n])->save();
         }
         if ($n && $rota->status === Rota::CONCLUIDA) {

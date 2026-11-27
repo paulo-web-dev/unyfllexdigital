@@ -24,11 +24,11 @@
         <div class="col-lg-8">
             <div class="fx-card">
                 <div class="fx-card__head"><h2>Ordem de ligação</h2>@if ($editavel)<small>arraste para reordenar</small>@endif</div>
-                @if ($rota->itens->isEmpty())
+                @if ($rota->itensEmOrdem->isEmpty())
                     <div class="fx-empty"><div class="fx-empty__icon"><i data-lucide="phone-off"></i></div><strong>Rota vazia</strong>A carteira não tem leads com telefone válido em etapa aberta. Adicione manualmente ao lado.</div>
                 @else
                     <ol class="fx-rota-lista" data-fx-rota-ordem="{{ $editavel ? route('forn.rotas.ordem', $rota) : '' }}">
-                        @foreach ($rota->itens as $i)
+                        @foreach ($rota->itensEmOrdem as $i)
                             <li class="fx-rota-item fx-rota-item--{{ $i->status }}" data-id="{{ $i->id }}">
                                 @if ($editavel && $i->status === 'pendente')<span class="fx-rota-alca" title="Arrastar"><i data-lucide="grip-vertical"></i></span>@else<span class="fx-rota-alca"></span>@endif
                                 @include('fornecedores._partials.score', ['score' => $i->lead->score, 'motivo' => $i->lead->motivo_score])

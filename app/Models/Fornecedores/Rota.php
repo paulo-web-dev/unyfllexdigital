@@ -30,9 +30,19 @@ class Rota extends Model
         return $this->belongsTo(Usuario::class, 'vendedor_id');
     }
 
+    /**
+     * Itens SEM ordenação: use esta para count/max/groupBy/exists. Uma relação com orderBy
+     * padrão quebra agregações no MySQL 8 com ONLY_FULL_GROUP_BY (erro 1055).
+     */
     public function itens(): HasMany
     {
-        return $this->hasMany(RotaItem::class, 'rota_id')->orderBy('ordem')->orderBy('id');
+        return $this->hasMany(RotaItem::class, 'rota_id');
+    }
+
+    /** Itens na ordem de ligação — só para listar/iterar, nunca para agregar. */
+    public function itensEmOrdem(): HasMany
+    {
+        return $this->itens()->orderBy('ordem')->orderBy('id');
     }
 
     public function statusLabel(): string

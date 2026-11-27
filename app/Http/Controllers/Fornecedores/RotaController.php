@@ -60,8 +60,8 @@ class RotaController extends Controller
 
     public function show(Rota $rota)
     {
-        $rota->load(['vendedor', 'itens.lead.empresa', 'itens.atividade']);
-        $naRota = $rota->itens->pluck('lead_id')->all();
+        $rota->load(['vendedor', 'itensEmOrdem.lead.empresa', 'itensEmOrdem.atividade']);
+        $naRota = $rota->itensEmOrdem->pluck('lead_id')->all();
 
         return view('fornecedores.rotas.show', [
             'rota' => $rota,

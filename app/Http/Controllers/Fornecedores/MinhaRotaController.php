@@ -37,7 +37,7 @@ class MinhaRotaController extends Controller
             'progresso' => $rota ? $this->rotas->progresso($rota) : null,
             'ultimo' => $item ? LeadAtividade::where('lead_id', $item->lead_id)->where('tipo', 'ligacao')->latest('id')->first() : null,
             'participacoes' => $item ? $this->resumoParticipacoes($item) : null,
-            'proximos' => $liberada ? $rota->itens()->where('status', 'pendente')->with('lead.empresa')->skip(1)->take(5)->get() : collect(),
+            'proximos' => $liberada ? $rota->itensEmOrdem()->where('status', 'pendente')->with('lead.empresa')->skip(1)->take(5)->get() : collect(),
         ]);
     }
 
