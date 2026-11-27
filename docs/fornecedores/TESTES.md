@@ -12,19 +12,44 @@ As baterias do módulo Fornecedores ficam em `tests/fornecedores/`. Elas são **
 Na raiz do projeto:
 
 ```bash
-php tests/fornecedores/rodar.php                      # tudo: SQLite + servidor isolado + simulação n8n
+# Recomendado (mesmo banco da produção): MySQL 8.4 portátil
+php tests/fornecedores/rodar.php --mysql-bin="C:\Users\paulo\mysql-8.4\mysql-8.4.13.1-winx64\bin"
+
+php tests/fornecedores/rodar.php                      # tudo, com o mysqld padrão (MariaDB do XAMPP)
 php tests/fornecedores/rodar.php --banco=sqlite       # rápido, sem servidor MySQL
 php tests/fornecedores/rodar.php --suite=fase2 --etapas=enriquecimento,leads
-php tests/fornecedores/rodar.php --mysql-bin="C:\mysql-8.4\bin"   # usar um MySQL 8
 php tests/fornecedores/rodar.php --suite=n8n          # só a simulação dos workflows
 ```
+
+Para não repetir o caminho, defina a variável de ambiente `FORN_TESTE_MYSQL_BIN`. Ela tem prioridade sobre o XAMPP:
+
+```bash
+# Git Bash
+export FORN_TESTE_MYSQL_BIN="C:\Users\paulo\mysql-8.4\mysql-8.4.13.1-winx64\bin"
+# PowerShell (permanente para o usuário)
+[Environment]::SetEnvironmentVariable('FORN_TESTE_MYSQL_BIN', 'C:\Users\paulo\mysql-8.4\mysql-8.4.13.1-winx64\bin', 'User')
+```
+
+### MySQL 8 portátil desta máquina
+
+| Item | Valor |
+|---|---|
+| Versão | MySQL Community Server **8.4.13.1 LTS** (`mysqld` 8.4.13) |
+| Origem | `https://dev.mysql.com/get/Downloads/MySQL-8.4/mysql-8.4.13.1-winx64.zip` (ZIP "Windows (x86, 64-bit)" da página oficial) |
+| MD5 conferido | `d05e97a33b1bb0f49d88f09447bc3f9c` (igual ao publicado em dev.mysql.com) |
+| Pasta | `C:\Users\paulo\mysql-8.4\mysql-8.4.13.1-winx64` (fora do repositório; cerca de 1,2 GB extraído) |
+| Uso | Só como binário. Não foi instalado como serviço, não tem datadir próprio e não fica rodando: o `rodar.php` cria um datadir temporário a cada execução e apaga tudo no fim |
+
+Em outra máquina, baixe o ZIP do MySQL 8.4 LTS em [dev.mysql.com/downloads/mysql](https://dev.mysql.com/downloads/mysql/), confira o MD5, extraia e aponte `--mysql-bin` (ou `FORN_TESTE_MYSQL_BIN`) para a pasta `bin`. Não é preciso instalar nem configurar nada.
+
+Validação feita em 27/11/2026: com o bug da rota reintroduzido de propósito, este MySQL 8.4 recusou a consulta com o **mesmo erro 1055** da produção. Com a correção, a bateria completa passou.
 
 | Opção | Valores | Padrão |
 |---|---|---|
 | `--banco` | `ambos`, `sqlite`, `isolado` | `ambos` |
 | `--suite` | `todas`, `fase1`, `fase2`, `n8n` | `todas` |
 | `--etapas` | etapas da Fase 2, na ordem: `enriquecimento,leads,rotas,agenda,dashboard`. Há também `visual`, que só monta um cenário para inspeção | todas |
-| `--mysql-bin` | pasta do `mysqld` | `$FORN_TESTE_MYSQL_BIN`, depois `C:\xampp\mysql\bin`, depois o PATH |
+| `--mysql-bin` | pasta do `mysqld` (nesta máquina: `C:\Users\paulo\mysql-8.4\mysql-8.4.13.1-winx64\bin`) | `$FORN_TESTE_MYSQL_BIN`, depois `C:\xampp\mysql\bin`, depois o PATH |
 
 A saída termina com um resumo (`OK`/`FALHOU` por suíte e banco). O código de saída é `0` quando tudo passa.
 
@@ -90,4 +115,4 @@ tests/fornecedores/
 1. Crie `tests/fornecedores/faseN.php` começando com `require __DIR__.'/_bootstrap.php';` e `forn_teste_schema(N)`. Inclua o novo SQL em `forn_teste_schema()` e em `_schema_sqlite.php`.
 2. Termine com `forn_teste_fim();`.
 3. Acrescente a suíte em `rodar.php` (`--suite`).
-4. Rode com `--banco=ambos` antes de cada entrega.
+4. Antes de cada entrega, rode com `--banco=ambos` e o MySQL 8 (`--mysql-bin` ou `FORN_TESTE_MYSQL_BIN`).
