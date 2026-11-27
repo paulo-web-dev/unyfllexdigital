@@ -9,6 +9,7 @@ use App\Models\Fornecedores\Empresa;
 use App\Models\Fornecedores\Execucao;
 use App\Models\Fornecedores\Participacao;
 use App\Rules\CnpjValido;
+use App\Services\Fornecedores\Provedores\Normalizador;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +36,8 @@ class ColetaPncpService
         'linkSistemaOrigem', 'linkProcessoEletronico', 'usuarioNome', 'tipoInstrumentoConvocatorioNome',
         'orgaoEntidade', 'unidadeOrgao',
     ];
+
+    public function __construct(private LeadService $leads) {}
 
     public function processarLote(Busca $busca, ?Execucao $execucao, array $lote): array
     {
@@ -212,23 +215,22 @@ class ColetaPncpService
     }
 
     /**
-     * Valor total homologado do resultado. O resultado do PNCP NÃO traz valor total: traz
-     * valorUnitarioHomologado e quantidadeHomologada. O total é calculado AQUI (o n8n repassa
-     * os campos crus). Ordem: unitário × quantidadeHomologada → unitário × quantidade do item
-     * → valorTotalHomologado (só se algum dia vier) → null.
+     * Valor total homologado do resultado (RecuperarCompraItemResultadoDTO do PNCP).
+     * Ordem: valorTotalHomologado (valor oficial, já considera descontos) → unitário ×
+     * quantidadeHomologada → unitário × quantidade do item → null. O cálculo é feito AQUI
+     * (o n8n repassa os campos crus).
      */
     private function valorHomologado(array $r, ?float $quantidadeItem): ?float
     {
+        $total = $this->decimal($r['valorTotalHomologado'] ?? null);
+        if ($total !== null) {
+            return round($total, 2);
+        }
+
         $unitario = $this->decimal($r['valorUnitarioHomologado'] ?? null);
         $quantidade = $this->decimal($r['quantidadeHomologada'] ?? null) ?? $quantidadeItem;
 
-        if ($unitario !== null && $quantidade !== null) {
-            return round($unitario * $quantidade, 2);
-        }
-
-        $total = $this->decimal($r['valorTotalHomologado'] ?? null);
-
-        return $total !== null ? round($total, 2) : null;
+        return ($unitario !== null && $quantidade !== null) ? round($unitario * $quantidade, 2) : null;
     }
 
     private function gravarResultado(Contratacao $contratacao, int $numeroItem, array $r, array &$cont, ?float $quantidadeItem = null): void
@@ -249,21 +251,40 @@ class ColetaPncpService
             return;
         }
 
+        // Porte do PNCP tem códigos próprios (1 ME, 2 EPP, 3 Demais): padroniza pelo NOME.
+        $porte = Normalizador::porte(null, $r['porteFornecedorNome'] ?? null);
+        // localidadeFornecedor {uf, codigoIbgeMunicipio, nomeMunicipio}: reserva para a proximidade
+        // da sede enquanto a empresa não for enriquecida (o enriquecimento sobrescreve).
+        $local = is_array($r['localidadeFornecedor'] ?? null) ? $r['localidadeFornecedor'] : [];
+        $localidade = array_filter([
+            'uf' => Normalizador::texto(mb_strtoupper((string) ($local['uf'] ?? '')), 2),
+            'municipio' => Normalizador::texto($local['nomeMunicipio'] ?? null, 120),
+            'codigo_ibge' => Instalacao::fase2() ? Normalizador::ibge($local['codigoIbgeMunicipio'] ?? null) : null,
+        ]);
+
         $empresa = Empresa::firstOrCreate(
             ['cnpj' => $cnpj],
             [
                 'razao_social' => $this->texto($r['nomeRazaoSocialFornecedor'] ?? null, 255),
-                'porte' => $this->texto($r['porteFornecedorNome'] ?? null, 40),
+                'porte' => $porte,
                 'is_mei' => false,
-            ]
+            ] + $localidade
         );
         if ($empresa->wasRecentlyCreated) {
             $cont['empresas_novas']++;
+            $this->leads->automaticoParaNovaEmpresa($empresa);
         } else {
             $completar = array_filter([
                 'razao_social' => $empresa->razao_social ? null : $this->texto($r['nomeRazaoSocialFornecedor'] ?? null, 255),
-                'porte' => $empresa->porte ? null : $this->texto($r['porteFornecedorNome'] ?? null, 40),
+                'porte' => $empresa->porte ? null : $porte,
             ]);
+            if (! $empresa->enriquecida_em) {
+                foreach ($localidade as $campo => $valor) {
+                    if (! $empresa->{$campo}) {
+                        $completar[$campo] = $valor;
+                    }
+                }
+            }
             if ($completar) {
                 $empresa->fill($completar)->save();
             }

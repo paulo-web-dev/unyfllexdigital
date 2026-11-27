@@ -68,12 +68,12 @@
                         <div class="row g-3">
                             <div class="col-md-4">
                                 <label class="form-label" for="data_inicial">Data inicial</label>
-                                <input type="date" id="data_inicial" name="data_inicial" value="{{ old('data_inicial', now()->subDays(29)->toDateString()) }}" class="form-control @error('data_inicial') is-invalid @enderror" max="{{ now()->toDateString() }}" required>
+                                <input type="date" id="data_inicial" name="data_inicial" value="{{ old('data_inicial', \App\Services\Fornecedores\Tempo::agora()->subDays(29)->toDateString()) }}" class="form-control @error('data_inicial') is-invalid @enderror" max="{{ \App\Services\Fornecedores\Tempo::hoje() }}" required>
                                 @error('data_inicial')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label" for="data_final">Data final</label>
-                                <input type="date" id="data_final" name="data_final" value="{{ old('data_final', now()->toDateString()) }}" class="form-control @error('data_final') is-invalid @enderror" max="{{ now()->toDateString() }}" required>
+                                <input type="date" id="data_final" name="data_final" value="{{ old('data_final', \App\Services\Fornecedores\Tempo::hoje()) }}" class="form-control @error('data_final') is-invalid @enderror" max="{{ \App\Services\Fornecedores\Tempo::hoje() }}" required>
                                 @error('data_final')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                             <div class="col-md-4 d-flex align-items-end">

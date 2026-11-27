@@ -87,4 +87,9 @@ Route::prefix('n8n/fornecedores')->name('api.forn.')
     Route::post('/lote', [$c, 'lote'])->name('lote');
     Route::post('/concluida', [$c, 'concluida'])->name('concluida');
     Route::post('/erro', [$c, 'erro'])->name('erro');
+
+    // Fase 2 — workflow enriquecimento-cnpj
+    $e = \App\Http\Controllers\Fornecedores\Api\CallbackEnriquecimentoController::class;
+    Route::get('/enriquecimento/pendentes', [$e, 'pendentes'])->name('enriquecimento.pendentes');
+    Route::post('/enriquecimento/resultado', [$e, 'resultado'])->name('enriquecimento.resultado');
 });

@@ -24,6 +24,71 @@
       });
     });
 
+    // Seleção em massa: [data-fx-check-all] marca todos [data-fx-check]; botões [data-fx-bulk-btn]
+    // só habilitam com algo marcado; [data-fx-bulk-count] mostra a contagem.
+    var checks = Array.prototype.slice.call(document.querySelectorAll('[data-fx-check]'));
+    var todos = document.querySelector('[data-fx-check-all]');
+    function atualizarBulk() {
+      var n = checks.filter(function (c) { return c.checked; }).length;
+      document.querySelectorAll('[data-fx-bulk-count]').forEach(function (el) { el.textContent = n; });
+      document.querySelectorAll('[data-fx-bulk-btn]').forEach(function (b) { b.disabled = n === 0; });
+      document.querySelectorAll('[data-fx-bulk]').forEach(function (b) { b.classList.toggle('is-active', n > 0); });
+      if (todos) todos.checked = n > 0 && n === checks.length;
+    }
+    if (todos) todos.addEventListener('change', function () { checks.forEach(function (c) { c.checked = todos.checked; }); atualizarBulk(); });
+    checks.forEach(function (c) { c.addEventListener('change', atualizarBulk); });
+    if (checks.length) atualizarBulk();
+
+    // Registro de contato: retorno obrigatório quando o resultado é "retornar"; atalhos de horário.
+    document.querySelectorAll('[data-fx-contato]').forEach(function (form) {
+      var ret = form.querySelector('[data-fx-retorno]');
+      var aviso = form.querySelector('[data-fx-retorno-obrig]');
+      form.querySelectorAll('input[name="resultado"]').forEach(function (r) {
+        r.addEventListener('change', function () {
+          var obrig = r.value === 'retornar' && r.checked;
+          if (ret) ret.required = obrig;
+          if (aviso) aviso.hidden = !obrig;
+        });
+      });
+      form.querySelectorAll('[data-fx-quando]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (!ret) return;
+          var tipo = b.getAttribute('data-fx-quando');
+          if (tipo === 'limpar') { ret.value = ''; return; }
+          // "agora" vem do servidor em horário de Brasília (Y-m-dTH:i), independente do fuso do aparelho.
+          var p = (b.getAttribute('data-fx-agora') || '').match(/(\d+)-(\d+)-(\d+)T(\d+):(\d+)/);
+          if (!p) return;
+          var d = new Date(+p[1], +p[2] - 1, +p[3], +p[4], +p[5]);
+          if (tipo === '+2h') d.setHours(d.getHours() + 2);
+          if (tipo === 'amanha9') { d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); }
+          var z = function (n) { return (n < 10 ? '0' : '') + n; };
+          ret.value = d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes());
+        });
+      });
+      form.addEventListener('submit', function (e) {
+        if (!form.querySelector('input[name="resultado"]:checked')) {
+          e.preventDefault();
+          var g = form.querySelector('.fx-resultados');
+          if (g) { g.classList.add('fx-shake'); setTimeout(function () { g.classList.remove('fx-shake'); }, 500); }
+        }
+      });
+    });
+
+    // Etapa "perdido" exige motivo: mostra o seletor de motivo quando necessário.
+    document.querySelectorAll('[data-fx-etapa-form]').forEach(function (form) {
+      var sel = form.querySelector('select[name="etapa"]');
+      var motivo = form.querySelector('[data-fx-motivo]');
+      function sync() {
+        var perdido = sel && sel.value === 'perdido';
+        if (motivo) { motivo.hidden = !perdido; var m = motivo.querySelector('select,input'); if (m) m.required = perdido; }
+      }
+      if (sel) sel.addEventListener('change', sync);
+      sync();
+      form.addEventListener('submit', function (e) {
+        if (sel && sel.value === 'opt_out' && !window.confirm('Marcar como opt-out? O lead sai de rotas, distribuição e exportação, e só um administrador pode reverter.')) e.preventDefault();
+      });
+    });
+
     // Auto-submit de filtros: <select data-fx-autosubmit>
     document.querySelectorAll('[data-fx-autosubmit]').forEach(function (el) {
       el.addEventListener('change', function () { el.form && el.form.submit(); });

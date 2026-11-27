@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Execucao extends Model
 {
-    public const TIPOS = ['n8n', 'ia', 'pncp', 'import'];
+    public const TIPOS = ['n8n', 'ia', 'pncp', 'import', 'enriquecimento', 'crm'];
 
     public const RODANDO = 'rodando';
 

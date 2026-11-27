@@ -13,9 +13,10 @@
             ['rota' => 'forn.empresas.index', 'ativo' => 'forn.empresas.*', 'icone' => 'building-2', 'texto' => 'Empresas', 'papeis' => null],
         ],
         'Comercial' => [
-            ['rota' => 'forn.leads.index', 'ativo' => 'forn.leads.*', 'icone' => 'kanban-square', 'texto' => 'Leads (CRM)', 'papeis' => null, 'fase' => 2],
-            ['rota' => 'forn.rotas.index', 'ativo' => 'forn.rotas.*', 'icone' => 'phone-call', 'texto' => 'Rotas de ligação', 'papeis' => null, 'fase' => 2],
-            ['rota' => 'forn.agenda.index', 'ativo' => 'forn.agenda.*', 'icone' => 'calendar-clock', 'texto' => 'Agenda', 'papeis' => null, 'fase' => 2],
+            ['rota' => 'forn.leads.index', 'ativo' => 'forn.leads.*', 'icone' => 'kanban-square', 'texto' => 'Leads (CRM)', 'papeis' => null],
+            ['rota' => 'forn.rotas.minha', 'ativo' => 'forn.rotas.minha*', 'icone' => 'phone-call', 'texto' => 'Minha rota', 'papeis' => ['vendedor']],
+            ['rota' => 'forn.rotas.index', 'ativo' => ['forn.rotas.index', 'forn.rotas.show'], 'icone' => 'route', 'texto' => 'Rotas de ligação', 'papeis' => ['admin', 'gestor']],
+            ['rota' => 'forn.agenda.index', 'ativo' => 'forn.agenda.*', 'icone' => 'calendar-clock', 'texto' => 'Agenda', 'papeis' => null],
         ],
         'Operação' => [
             ['rota' => 'forn.execucoes.index', 'ativo' => 'forn.execucoes.*', 'icone' => 'activity', 'texto' => 'Execuções', 'papeis' => ['admin', 'gestor']],
@@ -23,7 +24,7 @@
         ],
         'Administração' => [
             ['rota' => 'forn.usuarios.index', 'ativo' => 'forn.usuarios.*', 'icone' => 'users', 'texto' => 'Usuários', 'papeis' => ['admin']],
-            ['rota' => 'forn.configuracoes.index', 'ativo' => 'forn.configuracoes.*', 'icone' => 'sliders-horizontal', 'texto' => 'Configurações', 'papeis' => ['admin'], 'fase' => 2],
+            ['rota' => 'forn.configuracoes.index', 'ativo' => 'forn.configuracoes.*', 'icone' => 'sliders-horizontal', 'texto' => 'Configurações', 'papeis' => ['admin']],
         ],
     ];
 @endphp

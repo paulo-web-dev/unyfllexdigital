@@ -72,10 +72,21 @@ $fornRotas->group(function () {
         Route::get('/empresas', [$f.'EmpresaController', 'index'])->name('empresas.index');
         Route::get('/empresas/{empresa}', [$f.'EmpresaController', 'show'])->name('empresas.show')->whereNumber('empresa');
 
-        // Comercial — Fase 2 (em construção)
-        Route::get('/leads', $f.'EmConstrucaoController')->defaults('modulo', 'leads')->name('leads.index');
-        Route::get('/rotas', $f.'EmConstrucaoController')->defaults('modulo', 'rotas')->name('rotas.index');
-        Route::get('/agenda', $f.'EmConstrucaoController')->defaults('modulo', 'agenda')->name('agenda.index');
+        // CRM — Fase 2. Vendedor só nos próprios leads (checado no controller: 404 nos outros).
+        Route::get('/leads', [$f.'LeadController', 'index'])->name('leads.index');
+        Route::get('/leads/kanban', [$f.'KanbanController', 'index'])->name('leads.kanban');
+        Route::get('/leads/{lead}', [$f.'LeadController', 'show'])->name('leads.show')->whereNumber('lead');
+        Route::post('/leads/{lead}/etapa', [$f.'LeadController', 'etapa'])->name('leads.etapa')->whereNumber('lead');
+        Route::post('/leads/{lead}/atividades', [$f.'LeadController', 'atividade'])->name('leads.atividades')->whereNumber('lead');
+        Route::post('/leads/{lead}/whatsapp', [$f.'LeadController', 'whatsapp'])->name('leads.whatsapp')->whereNumber('lead');
+        Route::put('/leads/{lead}/contato', [$f.'LeadController', 'contato'])->name('leads.contato')->whereNumber('lead');
+        Route::post('/atividades/{atividade}/concluir', [$f.'LeadController', 'concluir'])->name('atividades.concluir')->whereNumber('atividade');
+        // Minha rota de hoje — qualquer papel, sempre a rota do próprio usuário.
+        Route::get('/minha-rota', [$f.'MinhaRotaController', 'index'])->name('rotas.minha');
+        Route::post('/minha-rota/itens/{item}/resultado', [$f.'MinhaRotaController', 'resultado'])->name('rotas.minha.resultado')->whereNumber('item');
+        Route::post('/minha-rota/itens/{item}/pular', [$f.'MinhaRotaController', 'pular'])->name('rotas.minha.pular')->whereNumber('item');
+        Route::post('/minha-rota/retomar-pulados', [$f.'MinhaRotaController', 'retomarPulados'])->name('rotas.minha.retomar');
+        Route::get('/agenda', [$f.'AgendaController', 'index'])->name('agenda.index');
 
         // Coleta e operação — admin e gestor
         Route::middleware('forn.papel:admin,gestor')->group(function () use ($f) {
@@ -88,6 +99,29 @@ $fornRotas->group(function () {
 
             Route::get('/contratacoes', [$f.'ContratacaoController', 'index'])->name('contratacoes.index');
             Route::get('/contratacoes/{contratacao}', [$f.'ContratacaoController', 'show'])->name('contratacoes.show')->whereNumber('contratacao');
+
+            // CRM — ações de gestão (vendedor não reatribui nem exporta)
+            Route::post('/leads/massa', [$f.'LeadController', 'massa'])->name('leads.massa');
+            Route::post('/leads/distribuir', [$f.'LeadController', 'distribuir'])->name('leads.distribuir');
+            Route::post('/leads/recalcular-score', [$f.'LeadController', 'recalcularScore'])->name('leads.recalcular-score');
+            Route::get('/leads/exportar', [$f.'LeadController', 'exportar'])->name('leads.exportar');
+            Route::put('/leads/{lead}/responsavel', [$f.'LeadController', 'responsavel'])->name('leads.responsavel')->whereNumber('lead');
+            Route::post('/leads/{lead}/reabrir', [$f.'LeadController', 'reabrir'])->name('leads.reabrir')->whereNumber('lead');
+
+            // Rotas de ligação — gestão do dia
+            Route::get('/rotas', [$f.'RotaController', 'index'])->name('rotas.index');
+            Route::post('/rotas/gerar', [$f.'RotaController', 'gerar'])->name('rotas.gerar');
+            Route::post('/rotas/liberar-todas', [$f.'RotaController', 'liberarTodas'])->name('rotas.liberar-todas');
+            Route::get('/rotas/{rota}', [$f.'RotaController', 'show'])->name('rotas.show')->whereNumber('rota');
+            Route::post('/rotas/{rota}/itens', [$f.'RotaController', 'adicionar'])->name('rotas.itens.store')->whereNumber('rota');
+            Route::delete('/rotas/{rota}/itens/{item}', [$f.'RotaController', 'remover'])->name('rotas.itens.destroy')->whereNumber('rota')->whereNumber('item');
+            Route::post('/rotas/{rota}/ordem', [$f.'RotaController', 'ordem'])->name('rotas.ordem')->whereNumber('rota');
+            Route::post('/rotas/{rota}/liberar', [$f.'RotaController', 'liberar'])->name('rotas.liberar')->whereNumber('rota');
+
+            // Fase 2 — enriquecimento e geração de leads a partir de Empresas
+            Route::post('/empresas/enriquecer', [$f.'EmpresaController', 'enriquecerSelecionadas'])->name('empresas.enriquecer.selecionadas');
+            Route::post('/empresas/{empresa}/enriquecer', [$f.'EmpresaController', 'enriquecer'])->name('empresas.enriquecer')->whereNumber('empresa');
+            Route::post('/empresas/gerar-leads', [$f.'EmpresaController', 'gerarLeads'])->name('empresas.gerar-leads');
 
             Route::get('/execucoes', [$f.'ExecucaoController', 'index'])->name('execucoes.index');
             Route::get('/execucoes/{execucao}', [$f.'ExecucaoController', 'show'])->name('execucoes.show')->whereNumber('execucao');
@@ -102,7 +136,8 @@ $fornRotas->group(function () {
             Route::put('/usuarios/{usuario}', [$f.'UsuarioController', 'update'])->name('usuarios.update')->whereNumber('usuario');
 
             Route::get('/integracoes', $f.'EmConstrucaoController')->defaults('modulo', 'integracoes')->name('integracoes.index');
-            Route::get('/configuracoes', $f.'EmConstrucaoController')->defaults('modulo', 'configuracoes')->name('configuracoes.index');
+            Route::get('/configuracoes', [$f.'ConfiguracaoController', 'index'])->name('configuracoes.index');
+            Route::put('/configuracoes', [$f.'ConfiguracaoController', 'update'])->name('configuracoes.update');
         });
     });
 });

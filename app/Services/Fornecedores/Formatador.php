@@ -9,7 +9,10 @@ use Throwable;
 /** Formatação pt-BR usada nas telas do ambiente Fornecedores. */
 class Formatador
 {
-    /** 27/11/2026 */
+    /**
+     * 27/11/2026 — SEM conversão de fuso. Para campos só de data (DATE) e para datas
+     * "locais" vindas do PNCP (data_publicacao, já em horário de Brasília).
+     */
     public static function data($valor, string $vazio = '—'): string
     {
         $c = self::carbon($valor);
@@ -17,12 +20,60 @@ class Formatador
         return $c ? $c->format('d/m/Y') : $vazio;
     }
 
-    /** 27/11/2026 14:05 */
+    /** 27/11/2026 — data de um TIMESTAMP da aplicação (UTC) vista em Brasília. */
+    public static function dia($valor, string $vazio = '—'): string
+    {
+        $c = Tempo::local(self::carbon($valor));
+
+        return $c ? $c->format('d/m/Y') : $vazio;
+    }
+
+    /** 27/11/2026 14:05 — TIMESTAMP da aplicação (UTC) convertido para Brasília. */
     public static function dataHora($valor, string $vazio = '—'): string
+    {
+        $c = Tempo::local(self::carbon($valor));
+
+        return $c ? $c->format('d/m/Y H:i') : $vazio;
+    }
+
+    /** 27/11/2026 14:05 — SEM conversão (datas/horas locais do PNCP). */
+    public static function dataHoraLocal($valor, string $vazio = '—'): string
     {
         $c = self::carbon($valor);
 
         return $c ? $c->format('d/m/Y H:i') : $vazio;
+    }
+
+    /** "hoje 14:05", "ontem 09:10", "27/11 14:05" — timestamp da aplicação, em Brasília. */
+    public static function quando($valor, string $vazio = '—'): string
+    {
+        $c = Tempo::local(self::carbon($valor));
+        if (! $c) {
+            return $vazio;
+        }
+        $hoje = Tempo::agora()->startOfDay();
+        $dia = $c->copy()->startOfDay();
+        $hora = $c->format('H:i');
+
+        return match (true) {
+            $dia->equalTo($hoje) => "hoje {$hora}",
+            $dia->equalTo($hoje->copy()->subDay()) => "ontem {$hora}",
+            $dia->equalTo($hoje->copy()->addDay()) => "amanhã {$hora}",
+            $c->year === $hoje->year => $c->format('d/m H:i'),
+            default => $c->format('d/m/Y H:i'),
+        };
+    }
+
+    /** (41) 99999-0000 / (41) 3333-0000 */
+    public static function telefone(?string $tel): string
+    {
+        $d = preg_replace('/\D/', '', (string) $tel);
+
+        return match (strlen($d)) {
+            11 => sprintf('(%s) %s-%s', substr($d, 0, 2), substr($d, 2, 5), substr($d, 7)),
+            10 => sprintf('(%s) %s-%s', substr($d, 0, 2), substr($d, 2, 4), substr($d, 6)),
+            default => (string) $tel,
+        };
     }
 
     /** R$ 1.524,00 */

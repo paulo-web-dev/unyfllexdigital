@@ -20,7 +20,7 @@
                     <label class="form-label" for="tipo">Tipo</label>
                     <select id="tipo" name="tipo" class="form-select" data-fx-autosubmit>
                         <option value="">Todos</option>
-                        @foreach (['n8n' => 'n8n', 'ia' => 'IA', 'pncp' => 'PNCP', 'import' => 'Importação'] as $k => $v)
+                        @foreach (['n8n' => 'n8n', 'ia' => 'IA', 'pncp' => 'PNCP', 'import' => 'Importação', 'enriquecimento' => 'Enriquecimento', 'crm' => 'CRM'] as $k => $v)
                             <option value="{{ $k }}" @selected(request('tipo') === $k)>{{ $v }}</option>
                         @endforeach
                     </select>

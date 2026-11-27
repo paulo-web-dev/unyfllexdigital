@@ -6,9 +6,11 @@ use App\Models\Fornecedores\Busca;
 use App\Models\Fornecedores\Contratacao;
 use App\Models\Fornecedores\Empresa;
 use App\Models\Fornecedores\Execucao;
+use App\Models\Fornecedores\Lead;
 use App\Models\Fornecedores\Participacao;
 use App\Models\Fornecedores\Usuario;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
 /**
@@ -61,30 +63,146 @@ class ConsultaService
             ->paginate(25)->withQueryString();
     }
 
-    public function empresas(Request $r): LengthAwarePaginator
+    /** Filtros de empresas que a lista, o "Gerar leads" e o "Enriquecer" compartilham. */
+    public const FILTROS_EMPRESA = ['q', 'situacao', 'porte', 'busca', 'uf', 'municipio', 'cnae', 'telefone', 'enriquecimento', 'mei', 'lead'];
+
+    public function filtroEmpresas(Request $r): Builder
     {
-        $texto = trim((string) $r->query('q', ''));
-        $situacao = $r->query('situacao');
+        $texto = trim((string) $r->input('q', ''));
+        $situacao = $r->input('situacao');
+        $fase2 = Instalacao::fase2();
 
         return Empresa::query()
-            ->withCount([
-                'participacoes',
-                'participacoes as vitorias_count' => fn ($q) => $q->where('situacao', 'vencedor'),
-            ])
-            ->withMax('participacoes as ultima_participacao_em', 'created_at')
             ->when($texto !== '', function ($q) use ($texto) {
                 $cnpj = preg_replace('/\D/', '', $texto);
                 $q->where(fn ($w) => $w->where('razao_social', 'like', '%'.$this->like($texto).'%')
                     ->orWhere('nome_fantasia', 'like', '%'.$this->like($texto).'%')
                     ->when(strlen($cnpj) >= 8, fn ($x) => $x->orWhere('cnpj', 'like', $cnpj.'%')));
             })
-            ->when($r->filled('porte'), fn ($q) => $q->where('porte', $r->query('porte')))
+            ->when($r->filled('porte'), fn ($q) => $q->where('porte', $r->input('porte')))
+            ->when($r->filled('uf'), fn ($q) => $q->where('uf', mb_strtoupper((string) $r->input('uf'))))
+            ->when($r->filled('municipio'), function ($q) use ($r, $fase2) {
+                $m = trim((string) $r->input('municipio'));
+                $q->where(fn ($w) => $w->where('municipio', 'like', '%'.$this->like($m).'%')
+                    ->when($fase2 && preg_match('/^\d{7}$/', $m), fn ($x) => $x->orWhere('codigo_ibge', $m)));
+            })
+            ->when($r->filled('cnae'), fn ($q) => $q->where('cnae_principal', 'like', preg_replace('/\D/', '', (string) $r->input('cnae')).'%'))
             ->when(in_array($situacao, Participacao::SITUACOES, true), fn ($q) => $q->whereHas('participacoes', fn ($p) => $p->where('situacao', $situacao)))
-            ->when($r->filled('busca'), fn ($q) => $q->whereHas('participacoes.contratacao', fn ($c) => $c->daBusca((int) $r->query('busca'))))
+            ->when($r->filled('busca'), fn ($q) => $q->whereHas('participacoes.contratacao', fn ($c) => $c->daBusca((int) $r->input('busca'))))
+            ->when($fase2 && $r->input('telefone') === '1', fn ($q) => $q->comTelefoneValido())
+            ->when($fase2 && $r->input('telefone') === '0', fn ($q) => $q->whereNot(fn ($w) => $w->comTelefoneValido()))
+            ->when($fase2 && in_array($r->input('enriquecimento'), ['pendente', 'processando', 'ok', 'erro', 'nao_encontrado'], true), fn ($q) => $q->where('enriquecimento_status', $r->input('enriquecimento')))
+            ->when($r->input('mei') === '1', fn ($q) => $q->where('is_mei', true))
+            ->when($r->input('mei') === '0', fn ($q) => $q->where('is_mei', false))
+            ->when($fase2 && $r->input('lead') === '1', fn ($q) => $q->whereHas('lead'))
+            ->when($fase2 && $r->input('lead') === '0', fn ($q) => $q->whereDoesntHave('lead'));
+    }
+
+    public function empresas(Request $r): LengthAwarePaginator
+    {
+        return $this->filtroEmpresas($r)
+            ->withCount([
+                'participacoes',
+                'participacoes as vitorias_count' => fn ($q) => $q->where('situacao', 'vencedor'),
+            ])
+            ->withMax('participacoes as ultima_participacao_em', 'created_at')
+            ->when(Instalacao::fase2(), fn ($q) => $q->with('lead:id,empresa_id,etapa,score'))
             ->when($r->query('ordem') === 'participacoes', fn ($q) => $q->orderByDesc('participacoes_count'))
             ->when($r->query('ordem') === 'az', fn ($q) => $q->orderBy('razao_social'))
             ->when(! in_array($r->query('ordem'), ['participacoes', 'az'], true), fn ($q) => $q->latest('id'))
             ->paginate(25)->withQueryString();
+    }
+
+    public const FILTROS_LEAD = ['q', 'etapa', 'vendedor', 'score_min', 'uf', 'municipio', 'telefone', 'sem_contato', 'vencida', 'mei'];
+
+    /**
+     * Leads com filtros + escopo do usuário (vendedor só vê os dele).
+     * Sem filtro de etapa: todas, exceto opt_out (que só aparece se pedido explicitamente).
+     */
+    public function filtroLeads(Request $r, Usuario $usuario): Builder
+    {
+        $q = Lead::query()->select('forn_leads.*')->join('forn_empresas as e', 'e.id', '=', 'forn_leads.empresa_id');
+        self::escopoVendedor($q, $usuario, 'forn_leads.responsavel_id');
+
+        $etapa = $r->input('etapa');
+        if (array_key_exists((string) $etapa, Lead::ETAPAS)) {
+            $q->where('forn_leads.etapa', $etapa);
+        } elseif ($etapa === 'abertos') {
+            $q->whereNotIn('forn_leads.etapa', Lead::ETAPAS_FECHADAS);
+        } else {
+            $q->where('forn_leads.etapa', '<>', 'opt_out');
+        }
+
+        $texto = trim((string) $r->input('q', ''));
+        if ($texto !== '') {
+            $cnpj = preg_replace('/\D/', '', $texto);
+            $q->where(fn ($w) => $w->where('e.razao_social', 'like', '%'.$this->like($texto).'%')
+                ->orWhere('e.nome_fantasia', 'like', '%'.$this->like($texto).'%')
+                ->when(strlen($cnpj) >= 8, fn ($x) => $x->orWhere('e.cnpj', 'like', $cnpj.'%')));
+        }
+        if ($usuario->vePorTodos() && $r->filled('vendedor')) {
+            $r->input('vendedor') === 'sem'
+                ? $q->whereNull('forn_leads.responsavel_id')
+                : $q->where('forn_leads.responsavel_id', (int) $r->input('vendedor'));
+        }
+        if ($r->filled('score_min')) {
+            $q->where('forn_leads.score', '>=', (int) $r->input('score_min'));
+        }
+        if ($r->filled('uf')) {
+            $q->where('e.uf', mb_strtoupper((string) $r->input('uf')));
+        }
+        if ($r->filled('municipio')) {
+            $m = trim((string) $r->input('municipio'));
+            $q->where(fn ($w) => $w->where('e.municipio', 'like', '%'.$this->like($m).'%')->orWhere('e.codigo_ibge', $m));
+        }
+        $telValido = fn ($w) => $w->where(fn ($a) => $a->whereNotNull('e.telefone')->where('e.telefone', '<>', '')->where('e.telefone_invalido', false))
+            ->orWhere(fn ($b) => $b->whereNotNull('e.telefone2')->where('e.telefone2', '<>', '')->where('e.telefone2_invalido', false));
+        if ($r->input('telefone') === '1') {
+            $q->where($telValido);
+        } elseif ($r->input('telefone') === '0') {
+            $q->whereNot($telValido);
+        }
+        if ($r->filled('sem_contato')) {
+            $dias = max(1, (int) $r->input('sem_contato'));
+            $q->where(fn ($w) => $w->whereNull('forn_leads.ultimo_contato_em')->orWhere('forn_leads.ultimo_contato_em', '<', now()->subDays($dias)));
+        }
+        if ($r->input('vencida') === '1') {
+            $q->whereNotNull('forn_leads.proxima_acao_em')->where('forn_leads.proxima_acao_em', '<', now());
+        }
+        if ($r->input('mei') === '1') {
+            $q->where('e.is_mei', true);
+        } elseif ($r->input('mei') === '0') {
+            $q->where('e.is_mei', false);
+        }
+
+        return $q;
+    }
+
+    public function leads(Request $r, Usuario $usuario): LengthAwarePaginator
+    {
+        $q = $this->filtroLeads($r, $usuario)->with(['empresa', 'responsavel:id,nome']);
+        match ($r->input('ordem')) {
+            'contato' => $q->orderByRaw('forn_leads.ultimo_contato_em IS NOT NULL')->orderBy('forn_leads.ultimo_contato_em'),
+            'proxima' => $q->orderByRaw('forn_leads.proxima_acao_em IS NULL')->orderBy('forn_leads.proxima_acao_em'),
+            'recentes' => $q->orderByDesc('forn_leads.id'),
+            'az' => $q->orderBy('e.razao_social'),
+            default => $q->orderByDesc('forn_leads.score')->orderByDesc('forn_leads.id'),
+        };
+
+        return $q->paginate(30)->withQueryString();
+    }
+
+    /** Texto curto dos filtros aplicados (para o histórico das execuções). */
+    public function descreverFiltros(Request $r): string
+    {
+        $partes = [];
+        foreach (self::FILTROS_EMPRESA as $f) {
+            if ($r->filled($f)) {
+                $partes[] = $f.'='.mb_substr((string) $r->input($f), 0, 40);
+            }
+        }
+
+        return $partes ? implode(', ', $partes) : 'sem filtros';
     }
 
     public function portes(): array

@@ -22,7 +22,7 @@
                 <div class="fx-card__head"><h2>Dados</h2></div>
                 <div class="fx-card__body">
                     <dl class="fx-dl">
-                        <dt>Publicação</dt><dd>{{ F::dataHora($c->data_publicacao) }}</dd>
+                        <dt>Publicação</dt><dd>{{ F::dataHoraLocal($c->data_publicacao) }}</dd>
                         <dt>Modalidade</dt><dd>{{ $c->modalidadeLabel() }}</dd>
                         <dt>Situação</dt><dd>{{ $c->situacao ?: '—' }}</dd>
                         <dt>Estimado</dt><dd>{{ F::moeda($c->valor_estimado) }}</dd>

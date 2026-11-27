@@ -1,0 +1,325 @@
+{
+  "name": "Fornecedores · Enriquecimento de CNPJ",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "0f0a0002-0000-4000-8000-000000000001",
+      "name": "A cada 15 min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fornecedores/enriquecimento-cnpj",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "0f0a0002-0000-4000-8000-000000000002",
+      "name": "Enriquecer agora (webhook)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        400
+      ],
+      "webhookId": "7d2e3f4a-5b6c-4d7e-8f90-a1b2c3d4e5f6",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURAR",
+          "name": "Fornecedores · X-Webhook-Secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// [CONFIGURAR] URL pública do Laravel (a mesma de FORNECEDORES_CALLBACK_URL) e tamanho da rodada.\n// O provedor, a URL do provedor e o intervalo entre consultas vêm do Laravel (config/fornecedores.php).\nconst LARAVEL_BASE = 'https://digital.unyflex.com.br';\nconst LIMITE_POR_RODADA = 50; // CNPJá aberta (~5/min): use 20 para a rodada caber em ~4 min\n\nconst entrada = $input.first().json || {};\nconst corpo = entrada.body || {};\nconst limite = Math.max(1, Math.min(500, Number(corpo.limite) || LIMITE_POR_RODADA));\n\nreturn [{\n  json: {\n    pendentes_url: `${LARAVEL_BASE.replace(/\\/$/, '')}/api/n8n/fornecedores/enriquecimento/pendentes?limite=${limite}`,\n    origem: corpo.origem || 'agendado',\n  },\n}];\n"
+      },
+      "id": "0f0a0002-0000-4000-8000-000000000003",
+      "name": "Configuração",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.pendentes_url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "0f0a0002-0000-4000-8000-000000000004",
+      "name": "Pedir pendentes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURAR",
+          "name": "Fornecedores · X-Webhook-Secret"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "0f0a0002-0000-4000-8000-0000000000c1",
+              "leftValue": "={{ $json.total }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0f0a0002-0000-4000-8000-000000000005",
+      "name": "Tem CNPJ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Consulta o provedor de CNPJ, UM POR VEZ, respeitando o intervalo informado pelo Laravel.\n// 429 → backoff 5 s, 20 s, 60 s; 5xx/timeout → mesma espera; 404/400 → \"não encontrado\".\n// LGPD: remove o quadro societário (qsa / company.members) ANTES de sair deste nó, para os\n// dados de pessoas físicas não ficarem nem no histórico de execuções do n8n.\n// Saída: um item por lote de envio (lote_envio CNPJs), o último com final:true.\n// [CONFIRMAR] this.helpers.httpRequest e setTimeout disponíveis no Code node da sua versão.\n\nconst fila = $input.first().json;\nconst cnpjs = Array.isArray(fila.cnpjs) ? fila.cnpjs : [];\nif (!fila.execucao_id || cnpjs.length === 0) {\n  return [];\n}\n\nconst helpers = this.helpers;\nconst dormir = (ms) => new Promise((r) => setTimeout(r, ms));\nconst intervalo = Math.max(0, Number(fila.intervalo_ms) || 1500);\nconst tamanhoLote = Math.max(1, Number(fila.lote_envio) || 10);\nconst ESPERAS_429 = [5000, 20000, 60000];\n\nfunction semSocios(d) {\n  if (!d || typeof d !== 'object') return d;\n  delete d.qsa; delete d.members; delete d.socios; delete d.partners;\n  if (d.company && typeof d.company === 'object') delete d.company.members;\n  return d;\n}\n\nasync function consultar(cnpj) {\n  const url = String(fila.url_modelo).replace('{cnpj}', cnpj);\n  let ultimo = { cnpj, ok: false, status_http: null, erro: 'sem resposta' };\n  for (let t = 0; t <= ESPERAS_429.length; t++) {\n    try {\n      const resp = await helpers.httpRequest({\n        method: 'GET', url, json: true, timeout: 30000,\n        returnFullResponse: true, ignoreHttpStatusErrors: true,\n        headers: { accept: 'application/json' },\n      });\n      const s = Number(resp.statusCode);\n      if (s >= 200 && s < 300 && resp.body && typeof resp.body === 'object') {\n        return { cnpj, ok: true, status_http: s, dados: semSocios(resp.body) };\n      }\n      if (s === 404 || s === 400) {\n        return { cnpj, ok: false, status_http: s, erro: 'não encontrado' };\n      }\n      ultimo = { cnpj, ok: false, status_http: s, erro: s === 429 ? 'limite de requisições do provedor' : `HTTP ${s}` };\n    } catch (e) {\n      ultimo = { cnpj, ok: false, status_http: null, erro: String(e && e.message || e).slice(0, 300) };\n    }\n    if (t < ESPERAS_429.length) await dormir(ESPERAS_429[t]);\n  }\n  return ultimo;\n}\n\nconst resultados = [];\nfor (let i = 0; i < cnpjs.length; i++) {\n  if (i > 0) await dormir(intervalo);\n  resultados.push(await consultar(cnpjs[i]));\n}\n\nconst lotes = [];\nfor (let i = 0; i < resultados.length; i += tamanhoLote) {\n  lotes.push({\n    json: {\n      callback: fila.callback_resultado,\n      corpo: {\n        execucao_id: fila.execucao_id,\n        provedor: fila.provedor,\n        final: i + tamanhoLote >= resultados.length,\n        resultados: resultados.slice(i, i + tamanhoLote),\n      },\n    },\n  });\n}\nreturn lotes;\n"
+      },
+      "id": "0f0a0002-0000-4000-8000-000000000006",
+      "name": "Consultar provedor",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        280
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.callback }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 120000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.corpo) }}"
+      },
+      "id": "0f0a0002-0000-4000-8000-000000000007",
+      "name": "Enviar resultados",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        260
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURAR",
+          "name": "Fornecedores · X-Webhook-Secret"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Falha na rodada inteira: avisa o Laravel para fechar a execução como erro.\n// As reservas voltam sozinhas para a fila depois de 30 min.\nconst fila = $('Pedir pendentes').first().json || {};\nconst j = $input.first().json || {};\nlet msg = 'Falha no workflow enriquecimento-cnpj.';\nif (typeof j.error === 'string') msg = j.error;\nelse if (j.error && j.error.message) msg = j.error.message;\nelse if (j.message) msg = j.message;\n\nif (!fila.execucao_id || !fila.callback_resultado) return [];\nreturn [{\n  json: {\n    callback: fila.callback_resultado,\n    corpo: { execucao_id: fila.execucao_id, provedor: fila.provedor, final: true, erro_rodada: String(msg).slice(0, 2000), resultados: [] },\n  },\n}];\n"
+      },
+      "id": "0f0a0002-0000-4000-8000-000000000008",
+      "name": "Montar erro da rodada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.callback }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 120000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.corpo) }}"
+      },
+      "id": "0f0a0002-0000-4000-8000-000000000009",
+      "name": "Avisar erro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1340,
+        460
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURAR",
+          "name": "Fornecedores · X-Webhook-Secret"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "content": "## Fornecedores · Enriquecimento de CNPJ\n\n1. Em **Configuração**, troque `LARAVEL_BASE` pela URL pública do Laravel.\n2. Use a MESMA credencial *Header Auth* do workflow da busca (`X-Webhook-Secret` = `FORNECEDORES_N8N_SECRET`) no webhook e nos 3 nós HTTP.\n3. A URL de produção do webhook vai em `FORNECEDORES_N8N_WEBHOOK_ENRIQUECIMENTO` (botão \"Enriquecer\").\n\nProvedor, URL e intervalo vêm do Laravel. O n8n remove o QSA antes de enviar e **não grava no MySQL**.",
+        "height": 300,
+        "width": 440
+      },
+      "id": "0f0a0002-0000-4000-8000-00000000000a",
+      "name": "Leia-me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -160
+      ]
+    }
+  ],
+  "connections": {
+    "A cada 15 min": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enriquecer agora (webhook)": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração": {
+      "main": [
+        [
+          {
+            "node": "Pedir pendentes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedir pendentes": {
+      "main": [
+        [
+          {
+            "node": "Tem CNPJ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tem CNPJ?": {
+      "main": [
+        [
+          {
+            "node": "Consultar provedor",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Consultar provedor": {
+      "main": [
+        [
+          {
+            "node": "Enviar resultados",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Montar erro da rodada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar erro da rodada": {
+      "main": [
+        [
+          {
+            "node": "Avisar erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

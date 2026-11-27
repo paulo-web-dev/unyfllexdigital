@@ -31,6 +31,24 @@ return [
         'rate_limit' => (int) env('FORNECEDORES_N8N_RATE_LIMIT', 600),
     ],
 
+    // Enriquecimento de CNPJ (Fase 2). O n8n lê provedor, URL e intervalo daqui, via
+    // GET /api/n8n/fornecedores/enriquecimento/pendentes — fonte única da configuração.
+    'cnpj' => [
+        'webhook' => env('FORNECEDORES_N8N_WEBHOOK_ENRIQUECIMENTO', ''),
+        'provedor' => env('FORNECEDORES_CNPJ_PROVEDOR', 'brasilapi'), // brasilapi | cnpja
+        'urls' => [
+            'brasilapi' => env('FORNECEDORES_CNPJ_URL_BRASILAPI', 'https://brasilapi.com.br/api/cnpj/v1/{cnpj}'),
+            'cnpja' => env('FORNECEDORES_CNPJ_URL_CNPJA', 'https://open.cnpja.com/office/{cnpj}'),
+        ],
+        'intervalo_ms' => (int) env('FORNECEDORES_CNPJ_INTERVALO_MS', 1500),
+        // Piso por provedor: a CNPJá aberta permite ~5 consultas/min.
+        'intervalo_minimo_ms' => ['brasilapi' => 0, 'cnpja' => 12000],
+        'lote' => (int) env('FORNECEDORES_CNPJ_LOTE', 50),
+        'max_tentativas' => 3,
+        // Reserva "processando" sem retorno há mais que isto volta para a fila.
+        'reserva_minutos' => 30,
+    ],
+
     // Claude Platform (uso a partir da Fase 2/3 — ClaudeService).
     'anthropic' => [
         'api_key' => env('FORNECEDORES_ANTHROPIC_API_KEY', ''),

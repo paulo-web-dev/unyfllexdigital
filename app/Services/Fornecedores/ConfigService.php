@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Services\Fornecedores;
+
+use App\Models\Fornecedores\Config;
+use Throwable;
+
+/**
+ * Configurações editáveis do CRM (tabela forn_config). Os padrões ficam AQUI também, então
+ * o módulo funciona mesmo sem as linhas do seed. Leitura guardada por request.
+ */
+class ConfigService
+{
+    public const PADROES = [
+        'score_pesos' => [
+            'perdeu' => 30, 'venceu' => 10, 'participacao_12m' => 3, 'participacao_12m_max' => 20,
+            'porte_me_epp' => 15, 'sede_municipio' => 10, 'sede_uf' => 5, 'telefone' => 15, 'recente_60d' => 10,
+        ],
+        'motivos_perda' => ['Sem interesse', 'Sem orçamento', 'Já fez o treinamento', 'Escolheu concorrente', 'Não participa mais de licitações', 'CNPJ inativo', 'Outro'],
+        'dias_sem_contato' => 15,
+        'limite_por_vendedor' => 200,
+        'leads_automaticos' => false,
+        'leads_incluir_mei' => true,
+        'meta_ligacoes_padrao' => 40,
+        'enriquecer_ufs' => [],
+        'sede_codigo_ibge' => '4106902',
+        'sede_uf' => 'PR',
+    ];
+
+    private static ?array $cache = null;
+
+    public function get(string $chave, $padrao = null)
+    {
+        $todos = $this->todos();
+
+        return array_key_exists($chave, $todos) ? $todos[$chave] : ($padrao ?? (self::PADROES[$chave] ?? null));
+    }
+
+    /** Pesos do score mesclados com os padrões (chaves novas ganham valor mesmo em config antiga). */
+    public function pesos(): array
+    {
+        return array_merge(self::PADROES['score_pesos'], (array) $this->get('score_pesos'));
+    }
+
+    public function todos(): array
+    {
+        if (self::$cache !== null) {
+            return self::$cache;
+        }
+        $valores = self::PADROES;
+        try {
+            if (Instalacao::tem('forn_config')) {
+                foreach (Config::all() as $linha) {
+                    $valores[$linha->chave] = $linha->valor;
+                }
+            }
+        } catch (Throwable) {
+            // sem tabela/erro de leitura: ficam os padrões
+        }
+
+        return self::$cache = $valores;
+    }
+
+    public function salvar(array $valores, ?int $usuarioId = null): void
+    {
+        foreach ($valores as $chave => $valor) {
+            if (! array_key_exists($chave, self::PADROES)) {
+                continue;
+            }
+            Config::updateOrCreate(['chave' => $chave], ['valor' => $valor, 'atualizado_por' => $usuarioId]);
+        }
+        self::$cache = null;
+    }
+
+    public function limpar(): void
+    {
+        self::$cache = null;
+    }
+}

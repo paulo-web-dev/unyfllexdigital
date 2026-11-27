@@ -1,0 +1,325 @@
+<?php
+
+namespace App\Http\Controllers\Fornecedores;
+
+use App\Http\Controllers\Controller;
+use App\Models\Fornecedores\Lead;
+use App\Models\Fornecedores\LeadAtividade;
+use App\Models\Fornecedores\Usuario;
+use App\Services\Fornecedores\AtividadeService;
+use App\Services\Fornecedores\ConfigService;
+use App\Services\Fornecedores\ConsultaService;
+use App\Services\Fornecedores\ExportacaoService;
+use App\Services\Fornecedores\Instalacao;
+use App\Services\Fornecedores\LeadService;
+use App\Services\Fornecedores\ScoreService;
+use App\Services\Fornecedores\Tempo;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use InvalidArgumentException;
+
+/**
+ * CRM — leads. Vendedor: só os próprios (404 nos outros), registra atividades e muda etapa,
+ * mas não reatribui nem exporta. Gestor/admin: tudo (ações de gestão protegidas na rota).
+ */
+class LeadController extends Controller
+{
+    public function __construct(
+        private ConsultaService $consulta,
+        private LeadService $leads,
+        private AtividadeService $atividades,
+        private ConfigService $config,
+    ) {}
+
+    public function index(Request $request)
+    {
+        if (! Instalacao::fase2()) {
+            return view('fornecedores.leads.index', ['instalado' => false]);
+        }
+        $usuario = Usuario::atual();
+        $porEtapa = ConsultaService::escopoVendedor(Lead::query(), $usuario)
+            ->selectRaw('etapa, COUNT(*) as n')->groupBy('etapa')->pluck('n', 'etapa');
+
+        return view('fornecedores.leads.index', [
+            'instalado' => true,
+            'usuario' => $usuario,
+            'leads' => $this->consulta->leads($request, $usuario),
+            'porEtapa' => $porEtapa,
+            'vendedores' => $this->vendedores(),
+            'motivos' => (array) $this->config->get('motivos_perda'),
+            'diasSemContato' => (int) $this->config->get('dias_sem_contato'),
+        ]);
+    }
+
+    public function show(Lead $lead)
+    {
+        $usuario = $this->acesso($lead);
+        $lead->load(['empresa', 'responsavel:id,nome']);
+
+        return view('fornecedores.leads.show', [
+            'lead' => $lead,
+            'usuario' => $usuario,
+            'empresa' => $lead->empresa,
+            'timeline' => $lead->atividades()->with('usuario:id,nome')->orderByDesc('created_at')->orderByDesc('id')->limit(150)->get(),
+            'tarefas' => $lead->atividades()->whereNotNull('agendado_para')->whereNull('concluido_em')->orderBy('agendado_para')->get(),
+            'participacoes' => $lead->empresa->participacoes()->with('contratacao')
+                ->join('forn_contratacoes as c', 'c.id', '=', 'forn_participacoes.contratacao_id')
+                ->select('forn_participacoes.*')->orderByDesc('c.data_publicacao')->limit(12)->get(),
+            'totalParticipacoes' => $lead->empresa->participacoes()->count(),
+            'motivos' => (array) $this->config->get('motivos_perda'),
+            'vendedores' => $usuario->vePorTodos() ? $this->vendedores() : collect(),
+        ]);
+    }
+
+    /** POST /leads/{lead}/etapa — form ou JSON (kanban). */
+    public function etapa(Request $request, Lead $lead)
+    {
+        $usuario = $this->acesso($lead);
+        $dados = $request->validate([
+            'etapa' => ['required', Rule::in(array_keys(Lead::ETAPAS))],
+            'motivo' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        try {
+            $this->leads->mudarEtapa($lead, $dados['etapa'], $usuario, $dados['motivo'] ?? null);
+        } catch (InvalidArgumentException $e) {
+            return $request->expectsJson()
+                ? response()->json(['ok' => false, 'erro' => $e->getMessage()], 422)
+                : back()->with('error', $e->getMessage());
+        }
+
+        return $request->expectsJson()
+            ? response()->json(['ok' => true, 'etapa' => $lead->etapa, 'rotulo' => $lead->etapaLabel()])
+            : back()->with('success', 'Etapa alterada para '.$lead->etapaLabel().'.');
+    }
+
+    /** POST /leads/{lead}/reabrir — gestor/admin. */
+    public function reabrir(Request $request, Lead $lead)
+    {
+        $usuario = $this->acesso($lead);
+        try {
+            $this->leads->reabrir($lead, $usuario, $request->input('observacao'));
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'Lead reaberto como "Contatado".');
+    }
+
+    /** POST /leads/{lead}/atividades — registro rápido (ligação), nota ou tarefa. */
+    public function atividade(Request $request, Lead $lead)
+    {
+        $usuario = $this->acesso($lead);
+        $dados = $request->validate([
+            'tipo' => ['required', Rule::in(['ligacao', 'nota', 'tarefa'])],
+            'resultado' => ['required_if:tipo,ligacao', 'nullable', Rule::in(array_keys(LeadAtividade::RESULTADOS))],
+            'observacao' => ['nullable', 'string', 'max:5000', 'required_if:tipo,nota'],
+            'retorno' => ['nullable', 'date', 'required_if:tipo,tarefa'],
+            'telefone' => ['nullable', 'string', 'max:20'],
+        ], [
+            'resultado.required_if' => 'Escolha o resultado da ligação.',
+            'observacao.required_if' => 'Escreva a nota.',
+            'retorno.required_if' => 'Informe a data e a hora.',
+        ]);
+
+        try {
+            $msg = match ($dados['tipo']) {
+                'ligacao' => $this->registrarLigacao($lead, $usuario, $dados),
+                'nota' => $this->atividades->registrarNota($lead, $usuario, $dados['observacao']) ? 'Nota registrada.' : '',
+                'tarefa' => $this->agendarTarefa($lead, $usuario, $dados),
+            };
+        } catch (InvalidArgumentException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', $msg);
+    }
+
+    /** POST /atividades/{atividade}/concluir */
+    public function concluir(LeadAtividade $atividade)
+    {
+        $usuario = $this->acesso($atividade->lead);
+        $this->atividades->concluirTarefa($atividade, $usuario);
+
+        return back()->with('success', 'Tarefa concluída.');
+    }
+
+    /** POST /leads/{lead}/whatsapp — registra e abre o wa.me. */
+    public function whatsapp(Request $request, Lead $lead)
+    {
+        $usuario = $this->acesso($lead);
+        $lead->load('empresa');
+        $tel = preg_replace('/\D/', '', (string) $request->input('telefone')) ?: $lead->empresa->telefonePrincipal();
+        if (! $tel || ! in_array($tel, $lead->empresa->telefonesValidos(), true)) {
+            return back()->with('error', 'Telefone inválido para WhatsApp.');
+        }
+        try {
+            $this->atividades->registrarWhatsapp($lead, $usuario, $tel);
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->away('https://wa.me/55'.$tel);
+    }
+
+    /** PUT /leads/{lead}/contato — telefones, e-mail e valor potencial. */
+    public function contato(Request $request, Lead $lead)
+    {
+        $this->acesso($lead);
+        $dados = $request->validate([
+            'telefone' => ['nullable', 'string', 'max:20'],
+            'telefone2' => ['nullable', 'string', 'max:20'],
+            'email' => ['nullable', 'email', 'max:190'],
+            'valor_potencial' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
+        ], ['email.email' => 'E-mail inválido.']);
+
+        $e = $lead->empresa;
+        foreach (['telefone' => 'telefone_invalido', 'telefone2' => 'telefone2_invalido'] as $campo => $flag) {
+            $novo = \App\Services\Fornecedores\Provedores\Normalizador::telefone($dados[$campo] ?? null);
+            if (($dados[$campo] ?? '') !== '' && ! $novo) {
+                return back()->withInput()->with('error', 'Telefone inválido: use DDD + número (10 ou 11 dígitos).');
+            }
+            if ($novo !== $e->{$campo}) {
+                $e->{$campo} = $novo;
+                $e->{$flag} = false;
+            }
+        }
+        $e->email = $dados['email'] ? mb_strtolower($dados['email']) : null;
+        $e->save();
+        $lead->forceFill(['valor_potencial' => $dados['valor_potencial'] ?? null])->save();
+        app(ScoreService::class)->recalcular($lead);
+
+        return back()->with('success', 'Contato atualizado.');
+    }
+
+    /** PUT /leads/{lead}/responsavel — gestor/admin. */
+    public function responsavel(Request $request, Lead $lead)
+    {
+        $usuario = Usuario::atual();
+        $dados = $request->validate(['responsavel_id' => ['nullable', 'integer']]);
+        $vendedor = $dados['responsavel_id'] ? Usuario::where('ativo', true)->find($dados['responsavel_id']) : null;
+        if ($dados['responsavel_id'] && ! $vendedor) {
+            return back()->with('error', 'Responsável inválido ou inativo.');
+        }
+        $n = $this->leads->atribuir(collect([$lead->load('responsavel')]), $vendedor, $usuario);
+
+        return back()->with($n ? 'success' : 'warning', $n ? 'Responsável atualizado.' : 'Nada mudou (opt-out não é atribuído).');
+    }
+
+    /** POST /leads/massa — atribuir ou mudar etapa dos selecionados (gestor/admin). */
+    public function massa(Request $request)
+    {
+        $usuario = Usuario::atual();
+        $dados = $request->validate([
+            'ids' => ['required', 'array', 'max:1000'], 'ids.*' => ['integer'],
+            'acao' => ['required', Rule::in(['atribuir', 'etapa'])],
+            'vendedor_id' => ['nullable', 'string'],
+            'etapa' => ['nullable', Rule::in(array_keys(Lead::ETAPAS))],
+            'motivo' => ['nullable', 'string', 'max:255'],
+        ], ['ids.required' => 'Selecione ao menos um lead.']);
+
+        $leads = Lead::with('responsavel')->whereIn('id', $dados['ids'])->get();
+
+        if ($dados['acao'] === 'atribuir') {
+            $vendedor = ($dados['vendedor_id'] ?? '') !== '' && $dados['vendedor_id'] !== 'nenhum'
+                ? Usuario::where('ativo', true)->find((int) $dados['vendedor_id']) : null;
+            if (($dados['vendedor_id'] ?? '') !== 'nenhum' && ! $vendedor) {
+                return back()->with('error', 'Escolha o vendedor.');
+            }
+            $n = $this->leads->atribuir($leads, $vendedor, $usuario);
+
+            return back()->with('success', "{$n} lead(s) atribuído(s)".($vendedor ? " a {$vendedor->nome}" : ' a ninguém').'.');
+        }
+
+        if (empty($dados['etapa'])) {
+            return back()->with('error', 'Escolha a etapa.');
+        }
+        $ok = 0;
+        $erros = [];
+        foreach ($leads as $lead) {
+            try {
+                $this->leads->mudarEtapa($lead, $dados['etapa'], $usuario, $dados['motivo'] ?? null) && $ok++;
+            } catch (InvalidArgumentException $e) {
+                $erros[$e->getMessage()] = ($erros[$e->getMessage()] ?? 0) + 1;
+            }
+        }
+        $msg = "{$ok} lead(s) movido(s) para ".Lead::ETAPAS[$dados['etapa']].'.';
+        foreach ($erros as $m => $n) {
+            $msg .= " {$n} não: {$m}";
+        }
+
+        return back()->with($erros ? 'warning' : 'success', $msg);
+    }
+
+    /** POST /leads/distribuir — rodízio entre vendedores ativos (gestor/admin). */
+    public function distribuir(Request $request)
+    {
+        try {
+            $r = $this->leads->distribuir(Usuario::atual(), $this->consulta->filtroLeads($request, Usuario::atual()));
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+        $det = collect($r['por_vendedor'])->map(fn ($n, $nome) => "{$nome}: {$n}")->implode(' · ');
+        $msg = "{$r['total']} lead(s) distribuído(s)".($det ? " ({$det})" : '').'.';
+        if ($r['sem_vaga']) {
+            $msg .= " {$r['sem_vaga']} ficaram sem responsável: todos os vendedores atingiram o limite de {$r['limite']} leads abertos.";
+        }
+
+        return back()->with($r['total'] ? 'success' : 'warning', $msg);
+    }
+
+    /** POST /leads/recalcular-score — selecionados ou o filtro atual (gestor/admin). */
+    public function recalcularScore(Request $request, ScoreService $score)
+    {
+        $q = $request->filled('ids')
+            ? Lead::whereIn('id', array_map('intval', (array) $request->input('ids')))
+            : $this->consulta->filtroLeads($request, Usuario::atual());
+        $n = 0;
+        $q->clone()->with('empresa')->chunkById(500, function ($bloco) use ($score, &$n) {
+            $n += $score->recalcularVarios($bloco);
+        }, 'forn_leads.id', 'id');
+
+        return back()->with('success', "Score recalculado em {$n} lead(s).");
+    }
+
+    /** GET /leads/exportar — CSV do filtro atual (gestor/admin). */
+    public function exportar(Request $request, ExportacaoService $export)
+    {
+        return $export->leads($this->consulta->filtroLeads($request, Usuario::atual()), 'leads-'.Tempo::agora()->format('Y-m-d-His').'.csv');
+    }
+
+    // ------------------------------------------------------------------------
+
+    /** Vendedor só acessa leads dos quais é responsável: os demais respondem 404. */
+    private function acesso(Lead $lead): Usuario
+    {
+        $usuario = Usuario::atual();
+        abort_unless($usuario->vePorTodos() || (int) $lead->responsavel_id === (int) $usuario->id, 404);
+
+        return $usuario;
+    }
+
+    private function vendedores()
+    {
+        return Usuario::where('ativo', true)->whereIn('papel', ['vendedor', 'gestor', 'admin'])->orderByRaw("CASE WHEN papel = 'vendedor' THEN 0 ELSE 1 END")->orderBy('nome')->get(['id', 'nome', 'papel']);
+    }
+
+    private function registrarLigacao(Lead $lead, Usuario $usuario, array $d): string
+    {
+        $lead->loadMissing('empresa');
+        $at = $this->atividades->registrarContato($lead, $usuario, $d['resultado'], $d['observacao'] ?? null, $d['retorno'] ?? null, $d['telefone'] ?? null);
+
+        return 'Ligação registrada: '.$at->resultadoLabel().'. Etapa atual: '.$lead->fresh()->etapaLabel().'.';
+    }
+
+    private function agendarTarefa(Lead $lead, Usuario $usuario, array $d): string
+    {
+        $quando = Tempo::paraUtc($d['retorno']);
+        if ($quando->lt(now()->subMinutes(5))) {
+            throw new InvalidArgumentException('A tarefa precisa ser agendada para o futuro.');
+        }
+        $this->atividades->agendar($lead, $usuario, $quando, trim((string) ($d['observacao'] ?? '')) ?: 'Tarefa');
+
+        return 'Tarefa agendada para '.Tempo::local($quando)->format('d/m/Y H:i').'.';
+    }
+}

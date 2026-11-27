@@ -9,6 +9,7 @@ use App\Models\Fornecedores\Usuario;
 use App\Services\Fornecedores\BuscaService;
 use App\Services\Fornecedores\ConsultaService;
 use App\Services\Fornecedores\Instalacao;
+use App\Services\Fornecedores\Tempo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -49,7 +50,7 @@ class BuscaController extends Controller
             'municipio_nome' => ['required', 'string', 'max:120'],
             'codigo_ibge' => ['required', 'digits:7'],
             'data_inicial' => ['required', 'date'],
-            'data_final' => ['required', 'date', 'after_or_equal:data_inicial', 'before_or_equal:today'],
+            'data_final' => ['required', 'date', 'after_or_equal:data_inicial', 'before_or_equal:'.Tempo::hoje()],
             'modalidade' => ['nullable', 'integer', Rule::in(array_keys(config('fornecedores.pncp.modalidades')))],
         ], [
             'uf.required' => 'Escolha a UF.',

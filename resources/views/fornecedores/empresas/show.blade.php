@@ -7,10 +7,24 @@
         <div>
             <div class="fx-eyebrow"><a href="{{ route('forn.empresas.index') }}" class="text-decoration-none">Empresas</a> · <span class="fx-mono">{{ $empresa->cnpjFormatado() }}</span></div>
             <h1>{{ $empresa->nomeExibicao() }}</h1>
-            <p>{{ $empresa->razao_social }}@if ($empresa->porte) · {{ $empresa->porte }}@endif</p>
+            <p>{{ $empresa->razao_social }}@if ($empresa->porte) · {{ $empresa->porte }}@endif @include('fornecedores._partials.selos', ['empresa' => $empresa])</p>
         </div>
         <div class="fx-actions">
-            <span class="fx-badge fx-badge--neutral fx-badge--plain" title="Leads chegam na Fase 2"><i data-lucide="kanban-square" style="width:13px;height:13px"></i> Lead: Fase 2</span>
+            @if ($fase2 && $usuario?->vePorTodos())
+                <form method="POST" action="{{ route('forn.empresas.enriquecer', $empresa) }}">
+                    @csrf
+                    <button class="btn btn-outline-gold" @disabled($empresa->enriquecimento_status === 'processando')><i data-lucide="sparkles"></i> {{ $empresa->enriquecida_em ? 'Enriquecer de novo' : 'Enriquecer' }}</button>
+                </form>
+            @endif
+            @if ($fase2 && $lead && Route::has('forn.leads.show'))
+                <a href="{{ route('forn.leads.show', $lead) }}" class="btn btn-gold"><i data-lucide="kanban-square"></i> Abrir lead · {{ $lead->etapaLabel() }}</a>
+            @elseif ($fase2 && $usuario?->vePorTodos())
+                <form method="POST" action="{{ route('forn.empresas.gerar-leads') }}">
+                    @csrf
+                    <input type="hidden" name="ids[]" value="{{ $empresa->id }}">
+                    <button class="btn btn-gold"><i data-lucide="plus"></i> Criar lead</button>
+                </form>
+            @endif
         </div>
     </div>
 
@@ -52,19 +66,47 @@
     <div class="row g-3">
         <div class="col-lg-4">
             <div class="fx-card">
-                <div class="fx-card__head"><h2>Cadastro</h2><small>enriquecimento na Fase 2</small></div>
+                <div class="fx-card__head">
+                    <h2>Cadastro e contato</h2>
+                    @if ($fase2)@include('fornecedores._partials.enriquecimento', ['empresa' => $empresa])@endif
+                </div>
                 <div class="fx-card__body">
                     <dl class="fx-dl">
                         <dt>CNPJ</dt><dd class="fx-mono">{{ $empresa->cnpjFormatado() }}</dd>
                         <dt>Razão social</dt><dd>{{ $empresa->razao_social ?: '—' }}</dd>
                         <dt>Fantasia</dt><dd>{{ $empresa->nome_fantasia ?: '—' }}</dd>
-                        <dt>Porte</dt><dd>{{ $empresa->porte ?: '—' }}@if ($empresa->is_mei) <span class="fx-badge fx-badge--warning fx-badge--plain">MEI</span>@endif</dd>
-                        <dt>CNAE</dt><dd>{{ $empresa->cnae_principal ?: '—' }}</dd>
-                        <dt>Local</dt><dd>{{ $empresa->municipio ? $empresa->municipio.'/'.$empresa->uf : '—' }}</dd>
+                        @if ($fase2)
+                            <dt>Situação</dt><dd>
+                                @if ($empresa->situacao_cadastral)
+                                    <span class="fx-badge fx-badge--{{ $empresa->estaAtiva() ? 'success' : 'danger' }}">{{ $empresa->situacao_cadastral }}</span>
+                                @else — @endif
+                            </dd>
+                        @endif
+                        <dt>Porte</dt><dd>{{ $empresa->porte ?: '—' }}</dd>
+                        <dt>CNAE</dt><dd>{{ $empresa->cnae_principal ?: '—' }}@if ($fase2 && $empresa->cnae_descricao)<div class="small fx-muted">{{ $empresa->cnae_descricao }}</div>@endif</dd>
+                        @if ($fase2)<dt>Natureza</dt><dd>{{ $empresa->natureza_juridica ?: '—' }}</dd>@endif
+                        <dt>Local</dt><dd>{{ $empresa->municipio ? $empresa->municipio.'/'.$empresa->uf : ($empresa->uf ?: '—') }}</dd>
                         <dt>Abertura</dt><dd>{{ F::data($empresa->data_abertura) }}</dd>
-                        <dt>Telefone</dt><dd>{{ $empresa->telefone ?: '—' }}</dd>
-                        <dt>E-mail</dt><dd>{{ $empresa->email ?: '—' }}</dd>
-                        <dt>Na base desde</dt><dd>{{ F::data($empresa->created_at) }}</dd>
+                        <dt>Telefone</dt>
+                        <dd>
+                            @forelse (array_filter([$empresa->telefone => $fase2 && $empresa->telefone_invalido, ($fase2 ? $empresa->telefone2 : null) => $fase2 && $empresa->telefone2_invalido], fn ($v, $k) => $k !== '', ARRAY_FILTER_USE_BOTH) as $tel => $invalido)
+                                <div>
+                                    @if ($invalido)
+                                        <s class="fx-muted">{{ F::telefone($tel) }}</s> <span class="fx-badge fx-badge--danger fx-badge--plain fx-selo">inválido</span>
+                                    @else
+                                        <a href="tel:+55{{ $tel }}">{{ F::telefone($tel) }}</a>
+                                    @endif
+                                </div>
+                            @empty — @endforelse
+                        </dd>
+                        <dt>E-mail</dt><dd>@if ($empresa->email)<a href="mailto:{{ $empresa->email }}">{{ $empresa->email }}</a>@else — @endif</dd>
+                        <dt>Na base desde</dt><dd>{{ F::dia($empresa->created_at) }}</dd>
+                        @if ($fase2 && $empresa->enriquecida_em)
+                            <dt>Enriquecida</dt><dd>{{ F::dataHora($empresa->enriquecida_em) }} <span class="fx-muted small">via {{ $empresa->fonte_enriquecimento }}</span></dd>
+                        @endif
+                        @if ($fase2 && $empresa->enriquecimento_erro)
+                            <dt>Último erro</dt><dd class="small text-danger">{{ $empresa->enriquecimento_erro }}</dd>
+                        @endif
                     </dl>
                     @if ($empresa->is_mei)
                         <p class="small fx-muted mt-3 mb-0">MEI: dado de pessoa física. Tratar apenas no contexto B2B (LGPD).</p>
