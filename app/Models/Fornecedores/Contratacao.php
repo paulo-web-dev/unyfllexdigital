@@ -26,6 +26,7 @@ class Contratacao extends Model
         'ok' => 'Processadas',
         'sem_ata' => 'Sem ata no PNCP',
         'erro' => 'Erro',
+        'pulada' => 'Pulada (sistema)', // Fase 3B: sistema que publica ata só com o vencedor
     ];
 
     protected $casts = [

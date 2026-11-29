@@ -38,6 +38,7 @@ class CallbackAtasController extends Controller
             'ok' => true,
             'execucao_id' => $r['execucao_id'],
             'total' => count($r['contratacoes']),
+            'motivo' => $r['motivo'] ?? null, // ex.: limite diário atingido
             'contratacoes' => $r['contratacoes'],
             'callbacks' => [
                 'arquivos' => $this->n8n->callbackUrl('atas/arquivos'),

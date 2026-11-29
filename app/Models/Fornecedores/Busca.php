@@ -27,7 +27,7 @@ class Busca extends Model
     protected $table = 'forn_buscas';
 
     protected $fillable = [
-        'usuario_id', 'fonte', 'uf', 'codigo_ibge', 'municipio_nome', 'data_inicial', 'data_final',
+        'usuario_id', 'alvo_id', 'fonte', 'endpoint', 'uf', 'codigo_ibge', 'municipio_nome', 'data_inicial', 'data_final',
         'modalidade', 'modalidades', 'progresso', 'status', 'erro_mensagem', 'ultima_pagina_processada',
         'total_paginas', 'total_contratacoes', 'total_empresas_novas', 'iniciada_em', 'ultimo_lote_em', 'concluida_em',
     ];
@@ -46,6 +46,11 @@ class Busca extends Model
         'ultimo_lote_em' => 'datetime',
         'concluida_em' => 'datetime',
     ];
+
+    public function alvo(): BelongsTo
+    {
+        return $this->belongsTo(Alvo::class, 'alvo_id');
+    }
 
     public function usuario(): BelongsTo
     {

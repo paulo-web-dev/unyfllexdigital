@@ -24,6 +24,7 @@ class ConfiguracaoController extends Controller
         'sede_uf' => 'Mesma UF da sede',
         'telefone' => 'Tem telefone válido',
         'recente_60d' => 'Participou nos últimos 60 dias',
+        'perdeu_recente_ata' => 'Inabilitada/desclassificada recentemente (ata)',
     ];
 
     public function index(ConfigService $config, EnriquecimentoService $enriquecimento)
@@ -50,7 +51,8 @@ class ConfiguracaoController extends Controller
         abort_unless(Instalacao::fase2(), 503, 'Rode database/fornecedores/004_fase2.sql.');
         $regrasPesos = [];
         foreach (array_keys(self::PESOS) as $k) {
-            $regrasPesos["pesos.{$k}"] = ['required', 'integer', 'min:0', 'max:100'];
+            // Peso da Fase 3B é opcional no envio (formulário antigo mantém o valor atual).
+            $regrasPesos["pesos.{$k}"] = [$k === 'perdeu_recente_ata' ? 'nullable' : 'required', 'integer', 'min:0', 'max:100'];
         }
         $dados = $request->validate($regrasPesos + [
             'motivos_perda' => ['required', 'string', 'max:3000'],
@@ -63,7 +65,15 @@ class ConfiguracaoController extends Controller
             'sede_codigo_ibge' => ['required', 'digits:7'],
             'atas_amostra_percentual' => ['nullable', 'integer', 'min:0', 'max:100'],
             'atas_confianca_minima' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'atas_sistemas_pular' => ['nullable', 'string', 'max:2000'],
+            'atas_modalidades_auto' => ['nullable', 'array'],
+            'atas_modalidades_auto.*' => ['integer', Rule::in(array_keys((array) config('fornecedores.pncp.modalidades')))],
+            'atas_limite_documentos_dia' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'atas_limite_custo_dia_brl' => ['nullable', 'numeric', 'min:0', 'max:10000'],
+            'cotacao_dolar' => ['nullable', 'numeric', 'gt:0', 'max:100'],
+            'perdedor_recente_dias' => ['nullable', 'integer', 'min:1', 'max:365'],
         ], [
+            'cotacao_dolar.gt' => 'A cotação do dólar precisa ser maior que zero (ou deixe vazio).',
             'sede_codigo_ibge.digits' => 'O código IBGE da sede tem 7 dígitos (Curitiba: 4106902).',
             'motivos_perda.required' => 'Informe ao menos um motivo de perda.',
         ]);
@@ -78,7 +88,7 @@ class ConfiguracaoController extends Controller
         }
 
         $config->salvar([
-            'score_pesos' => array_map('intval', $dados['pesos']),
+            'score_pesos' => array_map('intval', array_merge($config->pesos(), array_filter($dados['pesos'], fn ($v) => $v !== null))),
             'motivos_perda' => $motivos,
             'dias_sem_contato' => (int) $dados['dias_sem_contato'],
             'limite_por_vendedor' => (int) $dados['limite_por_vendedor'],
@@ -92,6 +102,14 @@ class ConfiguracaoController extends Controller
             'atas_automatico' => $request->boolean('atas_automatico'),
             'atas_amostra_percentual' => (int) ($dados['atas_amostra_percentual'] ?? $config->get('atas_amostra_percentual')),
             'atas_confianca_minima' => (int) ($dados['atas_confianca_minima'] ?? $config->get('atas_confianca_minima')),
+            'atas_incluir_homologacao' => $request->boolean('atas_incluir_homologacao'),
+            'atas_sistemas_pular' => array_values(array_unique(array_filter(array_map(fn ($l) => mb_substr(trim($l), 0, 80), preg_split('/\R/', (string) ($dados['atas_sistemas_pular'] ?? '')))))),
+            'atas_modalidades_auto' => array_values(array_unique(array_map('intval', $dados['atas_modalidades_auto'] ?? []))),
+            'atas_limite_documentos_dia' => (int) ($dados['atas_limite_documentos_dia'] ?? $config->get('atas_limite_documentos_dia')),
+            'atas_limite_custo_dia_brl' => round((float) ($dados['atas_limite_custo_dia_brl'] ?? $config->get('atas_limite_custo_dia_brl')), 2),
+            'cotacao_dolar' => isset($dados['cotacao_dolar']) && $dados['cotacao_dolar'] !== '' ? round((float) $dados['cotacao_dolar'], 4) : null,
+            'leads_perdedor_ata' => $request->boolean('leads_perdedor_ata'),
+            'perdedor_recente_dias' => (int) ($dados['perdedor_recente_dias'] ?? $config->get('perdedor_recente_dias')),
         ] : []), Usuario::atual()->id);
 
         return back()->with('success', 'Configurações salvas. Para aplicar novos pesos ou a nova sede aos leads existentes, use "Recalcular score de todos".');

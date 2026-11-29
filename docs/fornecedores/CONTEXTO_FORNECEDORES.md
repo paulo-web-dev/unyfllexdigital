@@ -2,7 +2,7 @@
 
 > Documento de contexto do ambiente **Fornecedores Unyflex Digital**, construído dentro do monolito Unyflex Digital.
 > Complementa `PROJETO-COMPLETO.md` e `CLAUDE.md`. Em caso de conflito sobre convenções do repositório, valem esses dois.
-> Versão 3 · 29/11/2026 · Responsável: Paulo Orfanelli (Diretor de Tecnologia e Crescimento)
+> Versão 4 · 29/11/2026 (Fase 3B) · Responsável: Paulo Orfanelli (Diretor de Tecnologia e Crescimento)
 
 ---
 
@@ -233,3 +233,25 @@ Confirmado na API real (29/11/2026): a lista de anexos traz `sequencialDocumento
 **Custo:** com `atas_automatico = false` (padrão) só entra na fila o que for pedido no botão. Ligado em Configurações, entram todas as contratações com resultado.
 
 Envs: `FORNECEDORES_N8N_WEBHOOK_ATAS`, `FORNECEDORES_ATAS_LOTE`, `FORNECEDORES_ATAS_MAX_DOCUMENTOS`, `FORNECEDORES_ATAS_MAX_BYTES`, `FORNECEDORES_ANTHROPIC_*` (chave, modelo, timeout, max_tokens, effort, fallbacks, preços). SQL: `database/fornecedores/005_fase3.sql`.
+
+---
+
+## 13. Fase 3B — fontes de perdedores, buscas recorrentes e freios de custo
+
+**Investigação (29/11/2026, APIs reais, amostra de 100 contratações homologadas de PR/SC, pregão e concorrência eletrônicos):**
+- Só 19% das contratações têm algum anexo com cara de ata; termo de julgamento: 0%. Compras.gov.br (31% da amostra) não publica a ata no PNCP.
+- De 16 documentos baixados, 6 trouxeram não vencedores (IPM "Ata total"/processo da fase externa, Betha "Ata do processo", BLL e eCustomize em .zip). Termos de homologação/adjudicação (5/5) e atas de sessão da AZ (4/4): só o vencedor.
+- Perdedor localizável: documento + IA 5–7%; API do PNCP (classificados de SRP, já coletados) 8%; os dois juntos 12–14%; nada em 86–88%. Inabilitado com CNPJ e motivo: 2%.
+- Dados Abertos do Compras.gov.br: **não há** propostas/participantes não vencedores (resultados 14.133 = só homologados; OCDS `tenderer` = os mesmos vencedores; legado = `fornecedor_vencedor`). Raspagem do portal: descartada.
+
+**O que mudou:**
+- **Filtro de títulos:** inclui ata total/final/do processo, ata de propostas, processo da fase externa, recurso/decisão e **.zip** (até 3 PDFs, teto descompactado). Homologação/adjudicação só com Configurações › "Incluir homologação e adjudicação". **Sistemas a pular** (padrão "AZ INFORMATICA", pelo `usuarioNome` do PNCP) em Configurações; contratação fica `atas_status = pulada`.
+- **Buscas recorrentes:** `forn_alvos` (UF ou município + modalidades + janela em dias). Workflow `buscas-recorrentes.json` (todo dia 6h, Brasília) chama `POST /api/n8n/fornecedores/recorrentes/rodar`; o Laravel cria uma busca por alvo ativo cobrindo os últimos N dias (padrão 2) pelo endpoint **`/v1/contratacoes/atualizacao`** (pega homologações de compras antigas) e dispara o `busca-pncp` com `endpoint = atualizacao`. Chave única (alvo, período): não duplica. Buscas manuais seguem em `/publicacao`. Alvos iniciais PR e SC inteiros (6 e 4) **desativados**. Volume de cada rodada em Buscas › Recorrentes e no Dashboard.
+- **Freios de custo:** limites diários (padrão 30 documentos e R$ 15,00) valem para **toda** leitura; ao atingir, `atas/pendentes` volta vazio com `motivo` e documentos ficam "adiados" (sem gastar tentativa). Custo do dia = soma das chamadas tipo `ia` de documento (inclusive as que falharam) × cotação. **Cotação do dólar vazia por padrão: sem ela o modo automático fica bloqueado** e o teto em R$ não é calculado (o de documentos continua valendo).
+- **Modo automático** (desligado por padrão): além dos pedidos manuais, entram contratações homologadas (valor homologado ou item com resultado) das modalidades escolhidas (padrão 6 e 4).
+- **Custo real por leitura:** `forn_documentos.custo_usd`, `tokens_entrada`, `tokens_saida` (da execução tipo `ia`); média por documento na tela Atas.
+- **Perdedor recente:** `forn_empresas.ultima_perda_ata_em` = data da sessão (encerramento das propostas, senão publicação) da perda mais recente lida em ata (inabilitado/desclassificado). Selo **"Perdeu recentemente"** (janela `perdedor_recente_dias`, padrão 60) e peso **`perdeu_recente_ata` = 25** no score. **Lead automático** para esses casos (`leads_perdedor_ata`, ligado; respeita a regra de MEI), com `forn_leads.origem_documento_id`. Rejeitar a ata remove o lead se ninguém mexeu nele.
+- **Dashboard › Retorno das atas** (mês corrente): documentos lidos, % com perdedor (`forn_documentos.perdedores > 0`), custo do mês, leads gerados por ata e custo por lead, mais o uso de hoje e o estado do modo automático.
+
+SQL: `database/fornecedores/006_fase3b.sql` (idempotente). Sem envs novas: tudo em Configurações.
+

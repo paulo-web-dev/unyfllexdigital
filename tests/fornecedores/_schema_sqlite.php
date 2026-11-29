@@ -119,4 +119,30 @@ function forn_schema_sqlite(int $fase): void
     $s->table('forn_participacoes', function (Blueprint $t) {
         $t->unsignedBigInteger('documento_id')->nullable();
     });
+
+    if ($fase < 4) {
+        return;
+    }
+
+    // ---- Fase 3B (006)
+    $s->create('forn_alvos', function (Blueprint $t) {
+        $t->id(); $t->string('nome', 120)->unique(); $t->string('uf', 2); $t->string('codigo_ibge', 7)->nullable(); $t->string('municipio_nome', 120)->nullable();
+        $t->json('modalidades'); $t->unsignedTinyInteger('dias')->default(2); $t->boolean('ativo')->default(false); $t->timestamp('ultima_rodada_em')->nullable(); $t->timestamps();
+    });
+    \Illuminate\Support\Facades\DB::table('forn_alvos')->insert([
+        ['nome' => 'PR inteiro — pregão e concorrência eletrônicos', 'uf' => 'PR', 'modalidades' => '[6,4]', 'dias' => 2, 'ativo' => false, 'created_at' => now(), 'updated_at' => now()],
+        ['nome' => 'SC inteiro — pregão e concorrência eletrônicos', 'uf' => 'SC', 'modalidades' => '[6,4]', 'dias' => 2, 'ativo' => false, 'created_at' => now(), 'updated_at' => now()],
+    ]);
+    $s->table('forn_buscas', function (Blueprint $t) {
+        $t->unsignedBigInteger('alvo_id')->nullable(); $t->string('endpoint')->default('publicacao'); $t->unique(['alvo_id', 'data_inicial', 'data_final']);
+    });
+    $s->table('forn_documentos', function (Blueprint $t) {
+        $t->decimal('custo_usd', 12, 6)->nullable(); $t->unsignedInteger('tokens_entrada')->nullable(); $t->unsignedInteger('tokens_saida')->nullable(); $t->unsignedSmallInteger('perdedores')->default(0);
+    });
+    $s->table('forn_empresas', function (Blueprint $t) {
+        $t->date('ultima_perda_ata_em')->nullable();
+    });
+    $s->table('forn_leads', function (Blueprint $t) {
+        $t->unsignedBigInteger('origem_documento_id')->nullable();
+    });
 }

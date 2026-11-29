@@ -19,6 +19,7 @@ php tests/fornecedores/rodar.php                      # tudo, com o mysqld padr�
 php tests/fornecedores/rodar.php --banco=sqlite       # rápido, sem servidor MySQL
 php tests/fornecedores/rodar.php --suite=fase2 --etapas=enriquecimento,leads
 php tests/fornecedores/rodar.php --suite=fase3        # atas com IA (PNCP, n8n e Claude simulados)
+php tests/fornecedores/rodar.php --suite=fase3b       # filtros/limites das atas, lead de perdedor, buscas recorrentes
 php tests/fornecedores/rodar.php --suite=n8n          # só a simulação dos workflows
 ```
 
@@ -48,11 +49,14 @@ Validação feita em 27/11/2026: com o bug da rota reintroduzido de propósito, 
 | Opção | Valores | Padrão |
 |---|---|---|
 | `--banco` | `ambos`, `sqlite`, `isolado` | `ambos` |
-| `--suite` | `todas`, `fase1`, `fase2`, `fase3`, `n8n` | `todas` |
+| `--suite` | `todas`, `fase1`, `fase2`, `fase3`, `fase3b`, `n8n` | `todas` |
 | `--etapas` | etapas da Fase 2, na ordem: `enriquecimento,leads,rotas,agenda,dashboard`. Há também `visual`, que só monta um cenário para inspeção | todas |
 | `--mysql-bin` | pasta do `mysqld` (nesta máquina: `C:\Users\paulo\mysql-8.4\mysql-8.4.13.1-winx64\bin`) | `$FORN_TESTE_MYSQL_BIN`, depois `C:\xampp\mysql\bin`, depois o PATH |
 
 A saída termina com um resumo (`OK`/`FALHOU` por suíte e banco). O código de saída é `0` quando tudo passa.
+
+- **Bateria interrompida = FALHA.** Uma exceção não tratada no meio da suíte (o handler do Laravel imprime e podia sair com código 0) agora aparece como `*** BATERIA INTERROMPIDA ***` e a suíte conta como `FALHOU` (`register_shutdown_function` em `_bootstrap.php`). Antes da Fase 3B isso passava como OK.
+- **Para guardar a saída num arquivo, use pipe** (`... 2>&1 | cat > saida.txt`). Redirecionar direto (`> saida.txt`) faz os processos das suítes sobrescreverem trechos uns dos outros no Windows.
 
 ## O que cada banco cobre
 
@@ -96,7 +100,9 @@ Regra de código que evita esse erro: relações `hasMany` ficam **sem `orderBy`
 O que a simulação cobre:
 - **busca-pncp:** retomada, paginação, 204 sem resultado e retry após 503;
 - **enriquecimento-cnpj:** remoção do QSA, 404, backoff em 429 e lotes de envio;
-- **atas-pncp:** listagem de anexos (200/404/503/400), campos enxutos, separação por documento, item marcador quando não há documento e fechamento da rodada.
+- **atas-pncp:** listagem de anexos (200/404/503/400), campos enxutos, separação por documento, item marcador quando não há documento e fechamento da rodada;
+- **busca-pncp · endpoint:** `atualizacao` vai para `/contratacoes/atualizacao`; ausente ou inválido cai em `/publicacao`;
+- **buscas-recorrentes:** URL da rodada e agendamento (6h, America/Sao_Paulo).
 
 A bateria `fase3` não usa rede: PNCP, n8n e Claude Platform são simulados com `Http::fake` e os arquivos ficam em `Storage::fake`. Ela confere o corpo enviado à IA (versão da API, saída estruturada, fallback, PDF em base64), a LGPD (CPF nunca gravado) e o desfazer da rejeição. No servidor isolado, roda o `005_fase3.sql` duas vezes para provar que é idempotente.
 
@@ -112,6 +118,7 @@ tests/fornecedores/
   fase2.php            Fase 2: dados-base + etapas abaixo
   fase2/*.php          enriquecimento, leads (ficha/kanban), rotas, agenda, dashboard, visual
   fase3.php            Fase 3: fila de atas, anexos, documento + IA, revisão, falhas, integrações
+  fase3b.php           Fase 3B: filtro/zip/sistemas a pular, limites diários, automático, perdedor recente, retorno, recorrentes
   n8n/simular.mjs      simulação dos workflows n8n
 ```
 

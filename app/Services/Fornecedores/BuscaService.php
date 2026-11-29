@@ -2,6 +2,7 @@
 
 namespace App\Services\Fornecedores;
 
+use App\Models\Fornecedores\Alvo;
 use App\Models\Fornecedores\Busca;
 use App\Models\Fornecedores\Execucao;
 use App\Models\Fornecedores\Usuario;
@@ -38,6 +39,37 @@ class BuscaService
             'data_final' => $dados['data_final'],
             'modalidade' => $modalidade,
             'modalidades' => $modalidade ? [$modalidade] : config('fornecedores.pncp.modalidades_padrao'),
+            'progresso' => [],
+            'status' => Busca::PENDENTE,
+            'ultima_pagina_processada' => 0,
+            'total_paginas' => 0,
+            'total_contratacoes' => 0,
+            'total_empresas_novas' => 0,
+        ]);
+
+        $this->iniciarExecucao($busca);
+
+        return $busca->refresh();
+    }
+
+    /**
+     * Busca da rodada diária de um alvo (Fase 3B): endpoint /contratacoes/atualizacao do PNCP,
+     * que traz também as contratações antigas que foram atualizadas (homologadas) no período.
+     */
+    public function criarRecorrente(Alvo $alvo, string $dataInicial, string $dataFinal): Busca
+    {
+        $busca = Busca::create([
+            'usuario_id' => null,
+            'alvo_id' => $alvo->id,
+            'fonte' => 'pncp',
+            'endpoint' => 'atualizacao',
+            'uf' => $alvo->uf,
+            'codigo_ibge' => $alvo->codigo_ibge,
+            'municipio_nome' => $alvo->municipio_nome,
+            'data_inicial' => $dataInicial,
+            'data_final' => $dataFinal,
+            'modalidade' => null,
+            'modalidades' => array_values(array_map('intval', (array) $alvo->modalidades)),
             'progresso' => [],
             'status' => Busca::PENDENTE,
             'ultima_pagina_processada' => 0,
@@ -124,6 +156,8 @@ class BuscaService
         return [
             'busca_id' => $busca->id,
             'execucao_id' => $execucao->id,
+            // publicacao (buscas manuais) | atualizacao (rodadas diárias dos alvos, Fase 3B)
+            'endpoint' => $busca->endpoint === 'atualizacao' ? 'atualizacao' : 'publicacao',
             'filtros' => [
                 'uf' => $busca->uf,
                 'codigo_ibge' => $busca->codigo_ibge,

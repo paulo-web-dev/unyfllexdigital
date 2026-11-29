@@ -38,7 +38,7 @@
                                 @endforeach
                             </div>
                             <p class="small fx-muted mt-3 mb-0">CNPJ com situação diferente de ATIVA tem score 0. A soma máxima possível com estes pesos é
-                                <strong>{{ $pesos['perdeu'] + $pesos['venceu'] + $pesos['participacao_12m_max'] + $pesos['porte_me_epp'] + max($pesos['sede_municipio'], $pesos['sede_uf']) + $pesos['telefone'] + $pesos['recente_60d'] }}</strong>; o score final é limitado a 100.</p>
+                                <strong>{{ $pesos['perdeu'] + $pesos['venceu'] + $pesos['participacao_12m_max'] + $pesos['porte_me_epp'] + max($pesos['sede_municipio'], $pesos['sede_uf']) + $pesos['telefone'] + $pesos['recente_60d'] + ($pesos['perdeu_recente_ata'] ?? 0) }}</strong>; o score final é limitado a 100.</p>
                         </div>
                     </div>
 
@@ -138,6 +138,51 @@
                                     </div>
                                 </div>
                                 <div class="form-text">Vão sempre para revisão: CNPJ inválido, linha abaixo da confiança mínima e ata que contradiz a API (vencedor × inabilitado). Além desses, a amostra sorteia o percentual acima.</div>
+
+                                <hr>
+                                <h3 class="h6">Quais documentos ler</h3>
+                                <div class="form-check form-switch mb-2">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="atas_incluir_homologacao" name="atas_incluir_homologacao" value="1" @checked(old('atas_incluir_homologacao', $c['atas_incluir_homologacao']))>
+                                    <label class="form-check-label" for="atas_incluir_homologacao"><strong>Incluir termo de homologação e adjudicação</strong><br><span class="small fx-muted">Na investigação, esses termos traziam só o vencedor (5 de 5). Desligado economiza leituras.</span></label>
+                                </div>
+                                <label class="form-label small" for="atas_sistemas_pular">Sistemas a pular <span class="fx-muted">(um por linha; parte do nome do sistema de origem no PNCP)</span></label>
+                                <textarea id="atas_sistemas_pular" name="atas_sistemas_pular" rows="3" class="form-control form-control-sm @error('atas_sistemas_pular') is-invalid @enderror">{{ old('atas_sistemas_pular', implode("\n", (array) $c['atas_sistemas_pular'])) }}</textarea>
+                                <div class="form-text mb-3">Contratações desses sistemas nem são lidas (ex.: "AZ INFORMATICA": a ata de sessão só traz o vencedor).</div>
+
+                                <h3 class="h6">Modo automático e limites</h3>
+                                <label class="form-label small">Modalidades do modo automático</label>
+                                <div class="fx-ufs mb-2">
+                                    @php $modsMarcadas = array_map('intval', (array) old('atas_modalidades_auto', $c['atas_modalidades_auto'])); @endphp
+                                    @foreach ([6 => 'Pregão eletr.', 4 => 'Concorrência eletr.', 7 => 'Pregão pres.', 5 => 'Concorrência pres.', 8 => 'Dispensa'] as $cod => $nome)
+                                        <input type="checkbox" class="btn-check" id="mod-{{ $cod }}" name="atas_modalidades_auto[]" value="{{ $cod }}" @checked(in_array($cod, $modsMarcadas, true))>
+                                        <label class="fx-uf" for="mod-{{ $cod }}">{{ $nome }}</label>
+                                    @endforeach
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-6">
+                                        <label class="form-label small" for="atas_limite_documentos_dia">Máximo de documentos por dia</label>
+                                        <input type="number" id="atas_limite_documentos_dia" name="atas_limite_documentos_dia" min="0" max="1000" value="{{ old('atas_limite_documentos_dia', $c['atas_limite_documentos_dia']) }}" class="form-control form-control-sm @error('atas_limite_documentos_dia') is-invalid @enderror">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small" for="atas_limite_custo_dia_brl">Teto de custo por dia (R$)</label>
+                                        <input type="number" step="0.01" id="atas_limite_custo_dia_brl" name="atas_limite_custo_dia_brl" min="0" max="10000" value="{{ old('atas_limite_custo_dia_brl', $c['atas_limite_custo_dia_brl']) }}" class="form-control form-control-sm @error('atas_limite_custo_dia_brl') is-invalid @enderror">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small" for="cotacao_dolar">Cotação do dólar (R$ por US$)</label>
+                                        <input type="number" step="0.0001" id="cotacao_dolar" name="cotacao_dolar" min="0" max="100" value="{{ old('cotacao_dolar', $c['cotacao_dolar']) }}" placeholder="vazio = automático bloqueado" class="form-control form-control-sm @error('cotacao_dolar') is-invalid @enderror">
+                                    </div>
+                                </div>
+                                <div class="form-text">Os limites valem para toda leitura (manual ou automática). Sem cotação, o teto em R$ não é calculado e o <strong>modo automático fica bloqueado</strong>.</div>
+
+                                <hr>
+                                <h3 class="h6">Perdedor recente</h3>
+                                <div class="form-check form-switch mb-2">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="leads_perdedor_ata" name="leads_perdedor_ata" value="1" @checked(old('leads_perdedor_ata', $c['leads_perdedor_ata']))>
+                                    <label class="form-check-label" for="leads_perdedor_ata"><strong>Criar lead para quem a ata der como inabilitado ou desclassificado</strong><br><span class="small fx-muted">Mesmo com "Gerar lead automaticamente" desligado. A regra de MEI continua valendo.</span></label>
+                                </div>
+                                <label class="form-label small" for="perdedor_recente_dias">"Perdeu recentemente" vale por (dias)</label>
+                                <input type="number" id="perdedor_recente_dias" name="perdedor_recente_dias" min="1" max="365" value="{{ old('perdedor_recente_dias', $c['perdedor_recente_dias']) }}" class="form-control form-control-sm @error('perdedor_recente_dias') is-invalid @enderror" style="max-width:140px">
+                                <div class="form-text">Contado da data da sessão (encerramento das propostas) ou, sem ela, da publicação.</div>
                             </div>
                         </div>
                     @endif

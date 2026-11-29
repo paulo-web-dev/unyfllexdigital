@@ -7,7 +7,7 @@
 | php tests/fornecedores/rodar.php [opções]      (documentação: docs/fornecedores/TESTES.md)
 |
 |   --banco=ambos|sqlite|isolado   padrão: ambos
-|   --suite=todas|fase1|fase2|fase3|n8n  padrão: todas
+|   --suite=todas|fase1|fase2|fase3|fase3b|n8n  padrão: todas
 |   --etapas=enriquecimento,leads  só na fase2 (padrão: todas, em ordem)
 |   --mysql-bin=DIR                pasta do mysqld (MySQL 8 de preferência; MariaDB também serve)
 |                                  padrão: $FORN_TESTE_MYSQL_BIN, C:\xampp\mysql\bin, PATH
@@ -33,11 +33,11 @@ if (isset($opt['ajuda'])) {
 }
 $banco = $opt['banco'] ?? 'ambos';
 $suite = $opt['suite'] ?? 'todas';
-if (! in_array($banco, ['ambos', 'sqlite', 'isolado'], true) || ! in_array($suite, ['todas', 'fase1', 'fase2', 'fase3', 'n8n'], true)) {
-    fwrite(STDERR, "Opção inválida. Use --banco=ambos|sqlite|isolado e --suite=todas|fase1|fase2|fase3|n8n\n");
+if (! in_array($banco, ['ambos', 'sqlite', 'isolado'], true) || ! in_array($suite, ['todas', 'fase1', 'fase2', 'fase3', 'fase3b', 'n8n'], true)) {
+    fwrite(STDERR, "Opção inválida. Use --banco=ambos|sqlite|isolado e --suite=todas|fase1|fase2|fase3|fase3b|n8n\n");
     exit(2);
 }
-$suites = $suite === 'todas' ? ['fase1', 'fase2', 'fase3'] : ($suite === 'n8n' ? [] : [$suite]);
+$suites = $suite === 'todas' ? ['fase1', 'fase2', 'fase3', 'fase3b'] : ($suite === 'n8n' ? [] : [$suite]);
 $etapas = $opt['etapas'] ?? '';
 
 $resultados = [];

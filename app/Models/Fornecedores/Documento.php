@@ -56,7 +56,7 @@ class Documento extends Model
     protected $fillable = [
         'contratacao_id', 'sequencial_documento', 'tipo_documento_id', 'tipo', 'titulo', 'url_origem', 'caminho',
         'tamanho_bytes', 'hash_sha256', 'duplicado_de', 'tem_texto', 'ocr_usado', 'status_extracao', 'tentativas',
-        'erro', 'tipo_identificado', 'json_extraido', 'alteracoes', 'totais', 'execucao_ia_id', 'revisao_status',
+        'erro', 'tipo_identificado', 'json_extraido', 'alteracoes', 'totais', 'execucao_ia_id', 'custo_usd', 'tokens_entrada', 'tokens_saida', 'perdedores', 'revisao_status',
         'revisao_motivo', 'revisado_por', 'revisado_em', 'extraido_em',
     ];
 
@@ -72,6 +72,10 @@ class Documento extends Model
         'alteracoes' => 'array',
         'totais' => 'array',
         'execucao_ia_id' => 'integer',
+        'custo_usd' => 'decimal:6',
+        'tokens_entrada' => 'integer',
+        'tokens_saida' => 'integer',
+        'perdedores' => 'integer',
         'revisado_por' => 'integer',
         'revisado_em' => 'datetime',
         'extraido_em' => 'datetime',

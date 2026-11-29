@@ -86,10 +86,20 @@ return [
         'pasta' => 'fornecedores/atas',
         // Seleção pelo TÍTULO do anexo, normalizado (sem acento, minúsculo, só letras/números).
         // Palavra inteira; terminando em * = prefixo (homolog* casa homologacao/homologado).
-        // Excluir vence incluir. Só PDF é processado (a IA lê PDF, inclusive escaneado).
-        'incluir' => ['ata', 'atas', 'sessao', 'julgamento', 'resultado*', 'homolog*', 'adjudic*', 'habilit*',
-            'inabilit*', 'desclassific*', 'classific*', 'disputa', 'lances', 'recurso*', 'relatorio final',
-            'mapa de apuracao', 'propostas'],
+        // Excluir vence incluir. PDF ou .zip com PDFs (a IA lê PDF, inclusive escaneado).
+        // Ajustado na investigação da Fase 3B (100 contratações PR/SC): quem traz perdedores são
+        // "ata total/final/do processo", "ata de propostas", o processo da fase externa e as atas em .zip.
+        'incluir' => ['ata', 'atas', 'sessao', 'julgamento', 'resultado*', 'habilit*', 'inabilit*', 'desclassific*',
+            'classific*', 'disputa', 'lances', 'recurso*', 'decisao*', 'relatorio final', 'mapa de apuracao',
+            'propostas', 'fase externa', 'processo administrativo', 'proc administrativo'],
+        // Prioridade alta (lidos primeiro quando há mais candidatos que o limite por contratação).
+        'fortes' => ['ata', 'atas', 'sessao', 'julgamento', 'habilit*', 'inabilit*', 'desclassific*', 'disputa',
+            'lances', 'propostas', 'fase externa', 'processo administrativo', 'proc administrativo'],
+        // Termo de homologação/adjudicação: só o vencedor em 5 de 5 casos da investigação. Entram
+        // apenas com Configurações › "Incluir homologação e adjudicação" ligado.
+        'incluir_homologacao' => ['homolog*', 'adjudic*'],
+        // .zip: até N PDFs de dentro, somando no máximo max_bytes descompactados.
+        'zip_max_pdfs' => 3,
         'excluir' => ['edital', 'termo de referencia', 'estudo tecnico*', 'minuta', 'formulario*', 'declarac*',
             'parecer', 'aviso*', 'publicac*', 'registro de preco*', 'arp', 'contrato', 'empenho', 'aditivo',
             'projeto basico', 'etp', 'dfd', 'impugnac*', 'esclarecimento*', 'errata', 'revogac*', 'anulac*'],

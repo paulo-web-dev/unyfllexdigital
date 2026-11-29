@@ -27,7 +27,7 @@ class Lead extends Model
     protected $table = 'forn_leads';
 
     protected $fillable = [
-        'empresa_id', 'etapa', 'score', 'motivo_score', 'responsavel_id', 'proxima_acao_em', 'motivo_perda',
+        'empresa_id', 'origem_documento_id', 'etapa', 'score', 'motivo_score', 'responsavel_id', 'proxima_acao_em', 'motivo_perda',
         'valor_potencial', 'ultimo_contato_em', 'primeiro_atendimento_em', 'etapa_alterada_em',
     ];
 

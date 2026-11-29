@@ -7,6 +7,7 @@
         'ok' => ['success', 'Processadas'],
         'sem_ata' => ['neutral', 'Sem ata no PNCP'],
         'erro' => ['danger', 'Erro'],
+        'pulada' => ['neutral', 'Pulada (sistema)'],
     ];
     [$cor, $rotulo] = $mapa[$status] ?? ['neutral', (string) $status];
 @endphp

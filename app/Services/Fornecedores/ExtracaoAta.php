@@ -78,13 +78,16 @@ TXT;
         ];
     }
 
-    /** Blocos de conteúdo: o PDF primeiro, depois o contexto da contratação. */
-    public static function conteudo(string $pdfBase64, Contratacao $c): array
+    /** Blocos de conteúdo: o(s) PDF(s) primeiro (um .zip pode ter vários), depois o contexto. */
+    public static function conteudo(string|array $pdfsBase64, Contratacao $c): array
     {
-        return [
-            ['type' => 'document', 'source' => ['type' => 'base64', 'media_type' => 'application/pdf', 'data' => $pdfBase64]],
-            ['type' => 'text', 'text' => self::contexto($c)],
-        ];
+        $blocos = [];
+        foreach ((array) $pdfsBase64 as $pdf) {
+            $blocos[] = ['type' => 'document', 'source' => ['type' => 'base64', 'media_type' => 'application/pdf', 'data' => $pdf]];
+        }
+        $blocos[] = ['type' => 'text', 'text' => self::contexto($c).(count($blocos) > 1 ? "\n\nOs ".count($blocos).' PDFs anexados são partes do mesmo processo (vieram num .zip): considere todos.' : '')];
+
+        return $blocos;
     }
 
     public static function contexto(Contratacao $c): string

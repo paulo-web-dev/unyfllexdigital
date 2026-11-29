@@ -119,7 +119,8 @@
                         <dt>UF</dt><dd>{{ $busca->uf }}</dd>
                         <dt>Município</dt><dd>{{ $busca->municipio_nome ?: '—' }} <span class="fx-mono fx-muted">{{ $busca->codigo_ibge }}</span></dd>
                         <dt>Período</dt><dd>{{ F::data($busca->data_inicial) }} a {{ F::data($busca->data_final) }}</dd>
-                        <dt>Criada por</dt><dd>{{ $busca->usuario->nome ?? '—' }} em {{ F::dataHora($busca->created_at) }}</dd>
+                        <dt>Criada por</dt><dd>{{ $busca->alvo_id ? 'Rodada diária (busca recorrente)' : ($busca->usuario->nome ?? '—') }} em {{ F::dataHora($busca->created_at) }}</dd>
+                        @if ($busca->alvo_id)<dt>Endpoint</dt><dd class="fx-mono small">/contratacoes/{{ $busca->endpoint }}</dd>@endif
                     </dl>
                 </div>
             </div>

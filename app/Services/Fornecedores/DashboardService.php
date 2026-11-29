@@ -27,6 +27,10 @@ class DashboardService
         $dados = [
             'fase1' => Instalacao::fase1(),
             'fase2' => Instalacao::fase2(),
+            'fase3b' => Instalacao::fase3b(),
+            'retornoAtas' => null,
+            'uso' => null,
+            'rodadas' => collect(),
             'kpis' => [
                 'buscas' => 0, 'buscas_abertas' => 0, 'buscas_travadas' => 0,
                 'contratacoes' => 0, 'contratacoes_30d' => 0,
@@ -46,6 +50,16 @@ class DashboardService
                 $this->coleta($dados);
             } catch (Throwable $e) {
                 Log::warning('[fornecedores] dashboard (coleta): '.$e->getMessage());
+            }
+        }
+        if ($dados['fase3b'] && $usuario->vePorTodos()) {
+            try {
+                $atas = app(AtaService::class);
+                $dados['retornoAtas'] = $atas->retornoMes();
+                $dados['uso'] = $atas->limiteDiario() + ['automatico' => $atas->automaticoAtivo(), 'automatico_ligado' => (bool) app(ConfigService::class)->get('atas_automatico')];
+                $dados['rodadas'] = app(RecorrenteService::class)->rodadas(7);
+            } catch (Throwable $e) {
+                Log::warning('[fornecedores] dashboard (atas): '.$e->getMessage());
             }
         }
         if ($dados['fase2']) {

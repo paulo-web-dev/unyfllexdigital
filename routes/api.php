@@ -99,4 +99,7 @@ Route::prefix('n8n/fornecedores')->name('api.forn.')
     Route::post('/atas/arquivos', [$a, 'arquivos'])->name('atas.arquivos');
     Route::post('/atas/documento', [$a, 'documento'])->name('atas.documento');
     Route::post('/atas/final', [$a, 'final'])->name('atas.final');
+
+    // Fase 3B — workflow buscas-recorrentes (rodada diária dos alvos)
+    Route::post('/recorrentes/rodar', [\App\Http\Controllers\Fornecedores\Api\CallbackRecorrenteController::class, 'rodar'])->name('recorrentes.rodar');
 });

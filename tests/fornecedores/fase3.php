@@ -131,7 +131,7 @@ $scoreAntes = $leadB->fresh()->score;
 // ---------------------------------------------------------------- seleção por título e URL
 secao('Seleção de anexos');
 $svc = app(AtaService::class);
-ok($svc->prioridadeTitulo('Termo de Homologação Pregão Lei 14.133') === 1, 'termo de homologação: candidato (prioridade 1)');
+ok($svc->prioridadeTitulo('Termo de Homologação Pregão Lei 14.133') === null, 'termo de homologação: fora por padrão (Fase 3B: só trazia o vencedor)');
 ok($svc->prioridadeTitulo('ATA DA SESSÃO PÚBLICA - PE 53-2026.pdf') === 2, 'ata da sessão: candidato forte (prioridade 2)');
 ok($svc->prioridadeTitulo('Edital Pregão 053/2026') === null, 'edital: fora');
 ok($svc->prioridadeTitulo('Anexo III - ARP158009_000382_2026.pdf') === null, 'ata de registro de preços (ARP): fora');
@@ -190,7 +190,7 @@ secao('Anexos e documentos');
 $base = "https://pncp.gov.br/pncp-api/v1/orgaos/{$orgao}/compras/2026/1/arquivos";
 $arquivos = [
     ['sequencialDocumento' => 1, 'titulo' => 'Edital PE 01-2026.pdf', 'tipoDocumentoId' => 2, 'tipoDocumentoNome' => 'Edital', 'url' => "{$base}/1", 'statusAtivo' => true],
-    ['sequencialDocumento' => 3, 'titulo' => 'Termo de Homologação', 'tipoDocumentoId' => 16, 'tipoDocumentoNome' => 'Outros Documentos', 'url' => "{$base}/3", 'statusAtivo' => true],
+    ['sequencialDocumento' => 3, 'titulo' => 'Resultado final', 'tipoDocumentoId' => 16, 'tipoDocumentoNome' => 'Outros Documentos', 'url' => "{$base}/3", 'statusAtivo' => true],
     ['sequencialDocumento' => 4, 'titulo' => 'Ata da Sessão Pública.pdf', 'tipoDocumentoId' => 16, 'tipoDocumentoNome' => 'Outros Documentos', 'url' => "{$base}/4", 'statusAtivo' => true],
     ['sequencialDocumento' => 5, 'titulo' => 'Ata da sessão (cópia).docx', 'url' => "{$base}/5"],
     ['sequencialDocumento' => 6, 'titulo' => 'Ata de julgamento', 'url' => 'https://evil.test/ata.pdf'],
@@ -200,7 +200,7 @@ $r = api('POST', '/api/n8n/fornecedores/atas/arquivos', ['execucao_id' => $ex->i
 $docsResp = array_column(j($r)['documentos'] ?? [], 'documento_id');
 $d4 = Documento::where('contratacao_id', $c1->id)->where('sequencial_documento', 4)->first();
 $d3 = Documento::where('contratacao_id', $c1->id)->where('sequencial_documento', 3)->first();
-ok($r->getStatusCode() === 200 && count($docsResp) === 2 && $d4 && $d3 && $docsResp === [$d4->id, $d3->id], 'escolhe ata (forte) e homologação; edital, .docx, host estranho e inativo ficam fora');
+ok($r->getStatusCode() === 200 && count($docsResp) === 2 && $d4 && $d3 && $docsResp === [$d4->id, $d3->id], 'escolhe ata (forte) e resultado; edital, .docx, host estranho e inativo ficam fora');
 ok($d4->status_extracao === 'aguardando' && $d4->tipo === 'Outros Documentos' && $d4->url_origem === "{$base}/4", 'documento criado "aguardando"');
 $r = api('POST', '/api/n8n/fornecedores/atas/arquivos', ['execucao_id' => $ex->id, 'contratacao_id' => $c1->id, 'ok' => true, 'arquivos' => $arquivos]);
 ok(Documento::where('contratacao_id', $c1->id)->count() === 2, 'reenviar a lista não duplica documentos');
@@ -331,11 +331,11 @@ $f3 = j(api('GET', '/api/n8n/fornecedores/atas/pendentes'));
 $base6 = "https://pncp.gov.br/pncp-api/v1/orgaos/{$orgao}/compras/2026/6/arquivos";
 $d = j(api('POST', '/api/n8n/fornecedores/atas/arquivos', ['execucao_id' => $f3['execucao_id'], 'contratacao_id' => $c6->id, 'ok' => true, 'arquivos' => [
     ['sequencialDocumento' => 1, 'titulo' => 'Ata da sessão', 'url' => "{$base6}/1"],
-    ['sequencialDocumento' => 2, 'titulo' => 'Termo de adjudicação', 'url' => "{$base6}/2"],
+    ['sequencialDocumento' => 2, 'titulo' => 'Relatório final', 'url' => "{$base6}/2"],
 ]]));
 [$dRec, $dDoc] = [Documento::where('contratacao_id', $c6->id)->where('sequencial_documento', 1)->first(), Documento::where('contratacao_id', $c6->id)->where('sequencial_documento', 2)->first()];
 $GLOBALS['downloads']["{$base6}/1"] = "%PDF-1.4\n(conteúdo X)\n";
-$GLOBALS['downloads']["{$base6}/2"] = "PK\x03\x04 docx disfarçado";
+$GLOBALS['downloads']["{$base6}/2"] = "<html>página de erro, não é PDF</html>";
 $GLOBALS['claude'] = respostaClaude([], 'refusal');
 $r = api('POST', '/api/n8n/fornecedores/atas/documento', ['execucao_id' => $f3['execucao_id'], 'documento_id' => $dRec->id]); erro500($r);
 $dRec->refresh();
@@ -372,6 +372,8 @@ Contratacao::query()->update(['atas_solicitado_em' => null]);
 Contratacao::whereKey($c4->id)->update(['atas_status' => 'pendente', 'atas_tentativas' => 0]);
 ok(! in_array($c4->id, $svc->fila()->pluck('id')->all(), true), 'automático desligado: sem pedido, fora da fila');
 $cfg->salvar(['atas_automatico' => true]);
+ok(! in_array($c4->id, $svc->fila()->pluck('id')->all(), true), 'automático ligado SEM cotação do dólar: bloqueado (fora da fila)');
+$cfg->salvar(['cotacao_dolar' => 5.5]);
 ok(in_array($c4->id, $svc->fila()->pluck('id')->all(), true) && ! in_array($c2->id, $svc->fila()->pluck('id')->all(), true), 'automático ligado: entra quem tem item com resultado (e não reentra quem já terminou)');
 
 // ---------------------------------------------------------------- integrações e configurações

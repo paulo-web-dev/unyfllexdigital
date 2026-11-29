@@ -132,6 +132,51 @@ class Instalacao
         ];
     }
 
+    // Fase 3B = 006_fase3b.sql (alvos das buscas recorrentes + colunas de custo/perda/origem).
+    public const FASE3B_COLUNAS = [
+        'forn_buscas' => ['alvo_id', 'endpoint'],
+        'forn_documentos' => ['custo_usd', 'tokens_entrada', 'tokens_saida', 'perdedores'],
+        'forn_empresas' => ['ultima_perda_ata_em'],
+        'forn_leads' => ['origem_documento_id'],
+    ];
+
+    public static function fase3b(): bool
+    {
+        if (! array_key_exists('__fase3b', self::$cache)) {
+            self::$cache['__fase3b'] = self::fase3() && self::tem('forn_alvos') && empty(self::colunasFaltandoFase3b());
+        }
+
+        return self::$cache['__fase3b'];
+    }
+
+    public static function colunasFaltandoFase3b(): array
+    {
+        $faltando = [];
+        foreach (self::FASE3B_COLUNAS as $tabela => $colunas) {
+            try {
+                $existentes = array_map('strtolower', Schema::getColumnListing($tabela));
+            } catch (Throwable) {
+                $existentes = [];
+            }
+            foreach (array_diff($colunas, $existentes) as $c) {
+                $faltando[] = "{$tabela}.{$c}";
+            }
+        }
+
+        return $faltando;
+    }
+
+    /** Conferência pós-SQL (para rodar no tinker depois do 006). */
+    public static function diagnosticoFase3b(): array
+    {
+        return [
+            'ok' => self::fase3b(),
+            'fase3' => self::fase3(),
+            'tabela_forn_alvos' => self::tem('forn_alvos'),
+            'colunas_faltando' => self::colunasFaltandoFase3b(),
+        ];
+    }
+
     /** Limpa o cache por request (testes e comandos longos). */
     public static function limpar(): void
     {

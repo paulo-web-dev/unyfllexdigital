@@ -94,6 +94,14 @@ $fornRotas->group(function () {
             Route::get('/buscas/nova', [$f.'BuscaController', 'create'])->name('buscas.create');
             Route::post('/buscas', [$f.'BuscaController', 'store'])->name('buscas.store');
             Route::get('/buscas/{busca}', [$f.'BuscaController', 'show'])->name('buscas.show')->whereNumber('busca');
+            // Fase 3B — buscas recorrentes (alvos + volume das rodadas diárias)
+            Route::get('/buscas/recorrentes', [$f.'RecorrenteController', 'index'])->name('recorrentes.index');
+            Route::get('/buscas/recorrentes/novo', [$f.'RecorrenteController', 'create'])->name('recorrentes.create');
+            Route::post('/buscas/recorrentes', [$f.'RecorrenteController', 'store'])->name('recorrentes.store');
+            Route::post('/buscas/recorrentes/rodar', [$f.'RecorrenteController', 'rodar'])->name('recorrentes.rodar');
+            Route::get('/buscas/recorrentes/{alvo}/editar', [$f.'RecorrenteController', 'edit'])->name('recorrentes.edit')->whereNumber('alvo');
+            Route::put('/buscas/recorrentes/{alvo}', [$f.'RecorrenteController', 'update'])->name('recorrentes.update')->whereNumber('alvo');
+            Route::post('/buscas/recorrentes/{alvo}/ativo', [$f.'RecorrenteController', 'alternar'])->name('recorrentes.alternar')->whereNumber('alvo');
             Route::post('/buscas/{busca}/retomar', [$f.'BuscaController', 'retomar'])->name('buscas.retomar')->whereNumber('busca');
             Route::post('/buscas/{busca}/reprocessar', [$f.'BuscaController', 'reprocessar'])->name('buscas.reprocessar')->whereNumber('busca');
 

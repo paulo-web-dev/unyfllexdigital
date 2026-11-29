@@ -33,6 +33,7 @@ class Empresa extends Model
         'telefone', 'telefone2', 'telefone_invalido', 'telefone2_invalido', 'email', 'is_mei',
         'enriquecida_em', 'enriquecimento_status', 'enriquecimento_tentativas', 'fonte_enriquecimento',
         'enriquecimento_erro', 'enriquecimento_solicitado_em', 'enriquecimento_reservado_em',
+        'ultima_perda_ata_em', // Fase 3B
     ];
 
     protected $casts = [
@@ -44,7 +45,20 @@ class Empresa extends Model
         'enriquecimento_tentativas' => 'integer',
         'enriquecimento_solicitado_em' => 'datetime',
         'enriquecimento_reservado_em' => 'datetime',
+        'ultima_perda_ata_em' => 'date',
     ];
+
+    /** Inabilitada/desclassificada (lido em ata) dentro da janela de "perdeu recentemente". */
+    public function perdeuRecentemente(?int $dias = null): bool
+    {
+        $data = $this->ultima_perda_ata_em;
+        if (! $data) {
+            return false;
+        }
+        $dias ??= (int) app(\App\Services\Fornecedores\ConfigService::class)->get('perdedor_recente_dias');
+
+        return $data->gte(\App\Services\Fornecedores\Tempo::agora()->startOfDay()->subDays(max(1, $dias)));
+    }
 
     public function participacoes(): HasMany
     {

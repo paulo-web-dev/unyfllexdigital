@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
  *                  empresa vinda do enriquecimento; sem enriquecimento, pela localidadeFornecedor do PNCP
  *   telefone       tem telefone válido
  *   recente_60d    participou nos últimos 60 dias
+ *   perdeu_recente_ata  inabilitada/desclassificada (lido em ata) dentro de "perdedor_recente_dias" (Fase 3B)
  * A soma é limitada a 100. CNPJ com situação diferente de ATIVA = 0.
  */
 class ScoreService
@@ -78,6 +79,9 @@ class ScoreService
 
         if ($perdeu > 0) {
             $somar((int) $p['perdeu'], $perdeu === 1 ? 'Perdeu em 1 licitação' : "Perdeu em {$perdeu} licitações");
+        }
+        if (isset($p['perdeu_recente_ata']) && $empresa->perdeuRecentemente()) {
+            $somar((int) $p['perdeu_recente_ata'], 'Inabilitada/desclassificada recentemente (ata)');
         }
         if ($venceu > 0) {
             $somar((int) $p['venceu'], $venceu === 1 ? 'Venceu 1 vez' : "Venceu {$venceu} vezes");

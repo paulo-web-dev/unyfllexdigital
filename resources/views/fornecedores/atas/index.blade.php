@@ -23,6 +23,22 @@
             <div class="fx-alert fx-alert--warning"><i data-lucide="bot"></i><div><strong>IA não configurada.</strong> Sem <code>FORNECEDORES_ANTHROPIC_API_KEY</code> os documentos ficam com erro. Veja <a href="{{ route('forn.integracoes.index') }}">Integrações</a>.</div></div>
         @endunless
 
+        @php $usd4 = fn ($v) => $v === null ? '—' : 'US$ '.number_format((float) $v, 4, ',', '.'); @endphp
+        <div class="fx-alert fx-alert--{{ $uso['atingido'] ? 'warning' : 'info' }}">
+            <i data-lucide="gauge"></i>
+            <div>
+                <strong>Hoje:</strong> {{ F::numero($uso['documentos']) }} de {{ F::numero($uso['max_documentos']) }} leitura(s)
+                · {{ $uso['custo_brl'] !== null ? F::moeda($uso['custo_brl']).' de '.F::moeda($uso['max_brl']) : 'US$ '.number_format($uso['custo_usd'], 2, ',', '.').' (sem cotação: teto em R$ não calculado)' }}
+                @if ($uso['atingido']) — <strong>{{ $uso['atingido'] }} atingido</strong>: as leituras continuam amanhã.@endif
+                <br>
+                Custo médio por leitura: {{ $usd4($retorno['custo_medio_usd']) }} no mês @if ($fase3b) · {{ $usd4($retorno['custo_medio_geral_usd']) }} desde o início @endif
+                · Modo automático:
+                @if ($automatico) <strong>ativo</strong>
+                @elseif ($automaticoLigado) <strong>bloqueado</strong> até preencher a cotação do dólar em <a href="{{ route('forn.configuracoes.index') }}">Configurações</a>
+                @else desligado @endif
+            </div>
+        </div>
+
         <div class="row g-3 mb-3">
             <div class="col-6 col-xl-3">
                 <div class="fx-card fx-kpi">

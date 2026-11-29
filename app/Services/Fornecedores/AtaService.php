@@ -42,7 +42,10 @@ class AtaService
 
     public const PERDEDORES = ['inabilitado', 'desclassificado'];
 
-    public const FINAIS_CONTRATACAO = ['ok', 'sem_ata'];
+    public const FINAIS_CONTRATACAO = ['ok', 'sem_ata', 'pulada'];
+
+    /** Marca do documento que ficou para o dia seguinte (limite diário). Não gasta tentativa. */
+    public const ADIADO = 'Adiado: limite diário de leituras.';
 
     public function __construct(
         private ConfigService $config,
@@ -59,22 +62,116 @@ class AtaService
 
     // ================================================================= fila
 
+    /**
+     * Fila: pedidos manuais sempre; com o modo automático ATIVO (ligado + cotação preenchida),
+     * também as contratações homologadas das modalidades escolhidas (padrão: pregão e concorrência
+     * eletrônicos). Os limites diários valem para tudo (ver limiteDiario()).
+     */
     public function fila(): Builder
     {
         $max = $this->maxTentativas();
-        $automatico = (bool) $this->config->get('atas_automatico');
+        $automatico = $this->automaticoAtivo();
+        $modalidades = $this->modalidadesAuto();
 
         return Contratacao::query()
             ->whereNotNull('orgao_cnpj')->whereNotNull('ano_compra')->whereNotNull('sequencial_compra')
             ->where(fn ($w) => $w->where('atas_status', 'pendente')
                 ->orWhere(fn ($e) => $e->where('atas_status', 'erro')->where('atas_tentativas', '<', $max)))
-            ->where(function ($w) use ($automatico) {
+            ->where(function ($w) use ($automatico, $modalidades) {
                 $w->whereNotNull('atas_solicitado_em');
                 if ($automatico) {
-                    $w->orWhereExists(fn ($x) => $x->from('forn_contratacao_itens as i')
-                        ->whereColumn('i.contratacao_id', 'forn_contratacoes.id')->where('i.tem_resultado', true));
+                    $w->orWhere(fn ($a) => $a
+                        ->when($modalidades, fn ($q) => $q->whereIn('modalidade', $modalidades))
+                        ->where(fn ($h) => $h->where('valor_homologado', '>', 0)
+                            ->orWhereExists(fn ($x) => $x->from('forn_contratacao_itens as i')
+                                ->whereColumn('i.contratacao_id', 'forn_contratacoes.id')->where('i.tem_resultado', true))));
                 }
             });
+    }
+
+    /**
+     * "Retorno das atas" no mês corrente (Brasília): documentos lidos, % que trouxe perdedor,
+     * custo (todas as chamadas à IA de documento, inclusive as que falharam), leads gerados por
+     * ata e custo por lead. Valores em US$; em R$ só com a cotação preenchida.
+     */
+    public function retornoMes(): array
+    {
+        $ini = Tempo::agora()->startOfMonth()->utc();
+        $lidos = Documento::query()->whereIn('status_extracao', [Documento::EXTRAIDO, Documento::SEM_PARTICIPANTES])->where('extraido_em', '>=', $ini);
+        $nLidos = (clone $lidos)->count();
+        $comPerdedor = Instalacao::fase3b() ? (clone $lidos)->where('perdedores', '>', 0)->count() : 0;
+        $chamadas = Execucao::query()->where('tipo', 'ia')->where('referencia_tipo', 'documento')->where('iniciada_em', '>=', $ini);
+        $nChamadas = (clone $chamadas)->count();
+        $custoUsd = round((float) (clone $chamadas)->sum('custo_estimado'), 6);
+        $leads = Instalacao::fase3b() ? Lead::query()->whereNotNull('origem_documento_id')->where('created_at', '>=', $ini)->count() : 0;
+        $medioGeral = Instalacao::fase3b() ? Documento::query()->whereNotNull('custo_usd')->avg('custo_usd') : null;
+        $cot = $this->cotacao();
+        $brl = fn (?float $usd) => $usd !== null && $cot !== null ? round($usd * $cot, 2) : null;
+
+        $r = [
+            'documentos_lidos' => $nLidos,
+            'com_perdedor' => $comPerdedor,
+            'pct_com_perdedor' => $nLidos ? round(100 * $comPerdedor / $nLidos, 1) : null,
+            'leituras_ia' => $nChamadas,
+            'custo_usd' => $custoUsd,
+            'leads_gerados' => $leads,
+            'custo_medio_usd' => $nChamadas ? round($custoUsd / $nChamadas, 6) : null,
+            'custo_medio_geral_usd' => $medioGeral !== null ? round((float) $medioGeral, 6) : null,
+            'custo_por_lead_usd' => $leads ? round($custoUsd / $leads, 6) : null,
+            'cotacao' => $cot,
+        ];
+        foreach (['custo', 'custo_medio', 'custo_medio_geral', 'custo_por_lead'] as $k) {
+            $r[$k.'_brl'] = $brl($r[$k.'_usd']);
+        }
+
+        return $r;
+    }
+
+    /** Modo automático só roda ligado E com a cotação do dólar preenchida (para o teto em R$). */
+    public function automaticoAtivo(): bool
+    {
+        return (bool) $this->config->get('atas_automatico') && $this->cotacao() !== null;
+    }
+
+    public function cotacao(): ?float
+    {
+        $c = $this->config->get('cotacao_dolar');
+
+        return is_numeric($c) && (float) $c > 0 ? (float) $c : null;
+    }
+
+    public function modalidadesAuto(): array
+    {
+        return array_values(array_filter(array_map('intval', (array) $this->config->get('atas_modalidades_auto'))));
+    }
+
+    /**
+     * Uso do dia (Brasília): leituras pela IA (chamadas tipo "ia" de documento, inclusive as que
+     * falharam — também custam) e custo em US$ → R$ pela cotação. 'atingido' diz qual limite parou.
+     */
+    public function limiteDiario(): array
+    {
+        $inicio = Tempo::inicioDoDiaUtc();
+        $base = Execucao::query()->where('tipo', 'ia')->where('referencia_tipo', 'documento')->where('iniciada_em', '>=', $inicio);
+        $docs = (clone $base)->count();
+        $custoUsd = round((float) (clone $base)->sum('custo_estimado'), 6);
+        $cotacao = $this->cotacao();
+        $custoBrl = $cotacao !== null ? round($custoUsd * $cotacao, 2) : null;
+        $maxDocs = max(0, (int) $this->config->get('atas_limite_documentos_dia'));
+        $maxBrl = max(0.0, (float) $this->config->get('atas_limite_custo_dia_brl'));
+
+        $atingido = null;
+        if ($docs >= $maxDocs) {
+            $atingido = "limite de {$maxDocs} documento(s) por dia";
+        } elseif ($custoBrl !== null && $custoBrl >= $maxBrl) {
+            $atingido = 'limite de R$ '.number_format($maxBrl, 2, ',', '.').' por dia';
+        }
+
+        return [
+            'documentos' => $docs, 'max_documentos' => $maxDocs, 'restantes' => max(0, $maxDocs - $docs),
+            'custo_usd' => $custoUsd, 'custo_brl' => $custoBrl, 'max_brl' => $maxBrl, 'cotacao' => $cotacao,
+            'atingido' => $atingido,
+        ];
     }
 
     public function contarPendentes(): int
@@ -93,6 +190,10 @@ class AtaService
     public function reservar(int $limite): array
     {
         $limite = max(1, min($limite, 50));
+        $uso = $this->limiteDiario();
+        if ($uso['atingido']) {
+            return ['execucao_id' => null, 'contratacoes' => [], 'motivo' => 'Atingido o '.$uso['atingido'].'. Continua amanhã.'];
+        }
 
         return DB::transaction(function () use ($limite) {
             // Reservas esquecidas (n8n caiu no meio) voltam para a fila.
@@ -159,6 +260,18 @@ class AtaService
             return ['documentos' => []];
         }
 
+        // Sistema que publica ata só com o vencedor (Configurações › "Sistemas a pular"): nem lê.
+        if ($sistema = $this->sistemaPulado($c)) {
+            $c->forceFill([
+                'atas_status' => Instalacao::fase3b() ? 'pulada' : 'sem_ata',
+                'atas_erro' => mb_substr("Pulada: sistema \"{$sistema}\" está em Configurações › Sistemas a pular (ata só com o vencedor).", 0, 500),
+                'atas_processadas' => true, 'atas_processadas_em' => now(), 'atas_reservado_em' => null,
+            ])->save();
+            $this->acumular($ex, $cont + ['puladas_sistema' => 1]);
+
+            return ['documentos' => []];
+        }
+
         $max = $this->maxTentativas();
         $candidatos = [];
         foreach ($ok ? $arquivos : [] as $a) {
@@ -181,49 +294,92 @@ class AtaService
         usort($candidatos, fn ($x, $y) => [$y['prioridade'], $y['seq']] <=> [$x['prioridade'], $x['seq']]);
         $candidatos = array_slice($candidatos, 0, max(1, (int) config('fornecedores.atas.max_documentos', 3)));
 
+        // Teto diário: não oferece mais documentos do que ainda cabe hoje.
+        $uso = $this->limiteDiario();
+        $restantes = $uso['atingido'] ? 0 : $uso['restantes'];
+
         $ids = [];
+        $adiados = 0;
         foreach ($candidatos as $k) {
             $doc = Documento::firstOrNew(['contratacao_id' => $c->id, 'sequencial_documento' => $k['seq']]);
             if ($doc->exists && $doc->finalizado($max)) {
                 continue;
             }
+            $adiar = count($ids) >= $restantes;
             $doc->fill([
                 'tipo_documento_id' => is_numeric($k['a']['tipoDocumentoId'] ?? null) ? (int) $k['a']['tipoDocumentoId'] : null,
                 'tipo' => mb_substr((string) ($k['a']['tipoDocumentoNome'] ?? ''), 0, 80) ?: null,
                 'titulo' => mb_substr($k['titulo'], 0, 255) ?: null,
                 'url_origem' => mb_substr($k['url'], 0, 500),
             ]);
-            if (! $doc->exists) {
+            if (! $doc->exists || $doc->status_extracao === Documento::AGUARDANDO) {
                 $doc->status_extracao = Documento::AGUARDANDO;
+                $doc->erro = $adiar ? self::ADIADO : null;
             }
             $doc->save();
+            if ($adiar) {
+                $adiados++;
+
+                continue;
+            }
             $ids[] = $doc->id;
             $cont['candidatos']++;
         }
 
-        $this->acumular($ex, $cont);
-        if (! $ids) {
+        $this->acumular($ex, $cont + ($adiados ? ['adiados_limite' => $adiados] : []));
+        if (! $ids && $adiados) {
+            $this->adiarContratacao($c); // volta amanhã, sem gastar tentativa
+        } elseif (! $ids) {
             $this->atualizarContratacao($c);
         }
 
         return ['documentos' => $ids];
     }
 
+    /** Devolve a contratação à fila sem contar tentativa (limite diário atingido). */
+    private function adiarContratacao(Contratacao $c): void
+    {
+        $c->forceFill(['atas_status' => 'pendente', 'atas_reservado_em' => null, 'atas_erro' => 'Adiada: limite diário de leituras atingido.'])->save();
+    }
+
+    /** Nome do sistema de origem (usuarioNome do PNCP) se ele estiver na lista a pular. */
+    public function sistemaPulado(Contratacao $c): ?string
+    {
+        $usuario = (string) (($c->payload ?? [])['usuarioNome'] ?? '');
+        if ($usuario === '') {
+            return null;
+        }
+        $normal = fn ($s) => trim(preg_replace('/[^a-z0-9]+/', ' ', mb_strtolower(Str::ascii((string) $s))));
+        $alvo = $normal($usuario);
+        foreach ((array) $this->config->get('atas_sistemas_pular') as $termo) {
+            $t = $normal($termo);
+            if ($t !== '' && str_contains($alvo, $t)) {
+                return $usuario;
+            }
+        }
+
+        return null;
+    }
+
     /** null = não é candidato; maior = mais promissor. */
     public function prioridadeTitulo(string $titulo): ?int
     {
         $t = ' '.trim(preg_replace('/[^a-z0-9]+/', ' ', mb_strtolower(Str::ascii($titulo)))).' ';
-        if (preg_match('/ (doc|docx|xls|xlsx|odt|ods|zip|rar|7z|jpg|jpeg|png) $/', $t)) {
-            return null; // a IA lê PDF; os demais formatos ficam de fora
+        if (preg_match('/ (doc|docx|xls|xlsx|odt|ods|rar|7z|jpg|jpeg|png) $/', $t)) {
+            return null; // a IA lê PDF (e .zip com PDFs dentro); os demais formatos ficam de fora
         }
         foreach ((array) config('fornecedores.atas.excluir', []) as $termo) {
             if ($this->casa($t, (string) $termo)) {
                 return null;
             }
         }
-        $fortes = ['ata', 'atas', 'sessao', 'julgamento', 'habilit*', 'inabilit*', 'desclassific*', 'disputa', 'lances'];
+        $fortes = (array) config('fornecedores.atas.fortes', []);
+        $incluir = (array) config('fornecedores.atas.incluir', []);
+        if ($this->config->get('atas_incluir_homologacao')) {
+            $incluir = array_merge($incluir, (array) config('fornecedores.atas.incluir_homologacao', []));
+        }
         $pontos = null;
-        foreach ((array) config('fornecedores.atas.incluir', []) as $termo) {
+        foreach ($incluir as $termo) {
             if ($this->casa($t, (string) $termo)) {
                 $pontos = max($pontos ?? 0, in_array($termo, $fortes, true) ? 2 : 1);
             }
@@ -267,21 +423,32 @@ class AtaService
         }
 
         $contratacao = $doc->contratacao;
+
+        // Limite diário (documentos e R$): fica para amanhã, sem gastar tentativa.
+        if ($atingido = $this->limiteDiario()['atingido']) {
+            $doc->forceFill(['status_extracao' => Documento::AGUARDANDO, 'erro' => self::ADIADO])->save();
+            $this->adiarContratacao($contratacao);
+            $this->acumular($ex, ['adiados_limite' => 1]);
+
+            return ['documento_id' => $doc->id, 'status' => 'adiado', 'erro' => "Atingido o {$atingido}."];
+        }
+
         $totais = [];
         try {
             $bytes = $this->baixar($doc->url_origem);
+            [$pdfs, $formato, $motivo] = $this->pdfsDoArquivo($bytes);
 
-            if (! str_starts_with(ltrim(substr($bytes, 0, 1024)), '%PDF-')) {
-                $doc->forceFill(['status_extracao' => Documento::IGNORADO, 'erro' => 'O arquivo não é PDF (a IA só lê PDF).', 'tamanho_bytes' => strlen($bytes)])->save();
+            if (! $pdfs) {
+                $doc->forceFill(['status_extracao' => Documento::IGNORADO, 'erro' => $motivo, 'tamanho_bytes' => strlen($bytes)])->save();
             } else {
                 $hash = hash('sha256', $bytes);
                 $original = Documento::where('hash_sha256', $hash)->where('id', '<>', $doc->id)->first();
                 if ($original) {
                     $doc->forceFill(['status_extracao' => Documento::DUPLICADO, 'duplicado_de' => $original->id, 'tamanho_bytes' => strlen($bytes), 'erro' => null])->save();
                 } else {
-                    $caminho = trim((string) config('fornecedores.atas.pasta', 'fornecedores/atas'), '/').'/'.substr($hash, 0, 2).'/'.$hash.'.pdf';
+                    $caminho = trim((string) config('fornecedores.atas.pasta', 'fornecedores/atas'), '/').'/'.substr($hash, 0, 2).'/'.$hash.'.'.$formato;
                     Storage::disk('local')->put($caminho, $bytes);
-                    $temTexto = str_contains($bytes, '/Font');
+                    $temTexto = collect($pdfs)->contains(fn ($p) => str_contains($p, '/Font'));
                     $doc->forceFill([
                         'caminho' => $caminho, 'tamanho_bytes' => strlen($bytes), 'hash_sha256' => $hash,
                         // Sem camada de texto (PDF escaneado): a IA lê as páginas como imagem.
@@ -290,7 +457,7 @@ class AtaService
 
                     $r = $this->claude->extrairJson(
                         ExtracaoAta::sistema(),
-                        ExtracaoAta::conteudo(base64_encode($bytes), $contratacao),
+                        ExtracaoAta::conteudo(array_map('base64_encode', $pdfs), $contratacao),
                         ExtracaoAta::schema(),
                         ['tipo' => 'documento', 'id' => $doc->id, 'workflow' => 'extracao-ata'],
                     );
@@ -312,10 +479,72 @@ class AtaService
         }
 
         $doc->refresh();
-        $this->acumular($ex, ['documentos' => 1, 'docs_'.$doc->status_extracao => 1] + array_intersect_key($totais, array_flip(['criadas', 'atualizadas', 'empresas_novas'])));
+        $this->registrarCusto($doc);
+        $this->acumular($ex, ['documentos' => 1, 'docs_'.$doc->status_extracao => 1] + array_intersect_key($totais, array_flip(['criadas', 'atualizadas', 'empresas_novas', 'perdedores', 'leads_gerados'])));
         $this->atualizarContratacao($contratacao->fresh());
 
         return ['documento_id' => $doc->id, 'status' => $doc->status_extracao, 'revisao' => $doc->revisao_status, 'erro' => $doc->erro] + $totais;
+    }
+
+    /** Custo real da leitura (tokens × preço, da chamada registrada em Execuções) no documento. */
+    private function registrarCusto(Documento $doc): void
+    {
+        if (! Instalacao::fase3b() || ! $doc->execucao_ia_id) {
+            return;
+        }
+        $ia = Execucao::find($doc->execucao_ia_id);
+        if ($ia) {
+            $doc->forceFill(['custo_usd' => $ia->custo_estimado, 'tokens_entrada' => $ia->tokens_entrada, 'tokens_saida' => $ia->tokens_saida])->save();
+        }
+    }
+
+    /**
+     * PDFs a ler: o próprio arquivo (PDF) ou até N PDFs de dentro de um .zip (somando no máximo
+     * max_bytes descompactados — proteção contra zip-bomb). @return array{0: string[], 1: string, 2: ?string}
+     */
+    private function pdfsDoArquivo(string $bytes): array
+    {
+        if (str_starts_with(ltrim(substr($bytes, 0, 1024)), '%PDF-')) {
+            return [[$bytes], 'pdf', null];
+        }
+        if (! str_starts_with($bytes, "PK\x03\x04")) {
+            return [[], 'bin', 'O arquivo não é PDF nem .zip (a IA só lê PDF).'];
+        }
+        if (! class_exists(\ZipArchive::class)) {
+            return [[], 'zip', 'Arquivo .zip, mas a extensão zip do PHP não está instalada no servidor.'];
+        }
+
+        $tmp = tempnam(sys_get_temp_dir(), 'forn_zip_');
+        file_put_contents($tmp, $bytes);
+        $pdfs = [];
+        try {
+            $zip = new \ZipArchive;
+            if ($zip->open($tmp) !== true) {
+                return [[], 'zip', 'Não foi possível abrir o .zip.'];
+            }
+            $max = (int) config('fornecedores.atas.max_bytes', 20 * 1024 * 1024);
+            $limitePdfs = max(1, (int) config('fornecedores.atas.zip_max_pdfs', 3));
+            $total = 0;
+            for ($i = 0; $i < $zip->numFiles && count($pdfs) < $limitePdfs; $i++) {
+                $info = $zip->statIndex($i);
+                if (! $info || ! str_ends_with(mb_strtolower($info['name']), '.pdf') || str_contains($info['name'], '..')) {
+                    continue;
+                }
+                if ($info['size'] <= 0 || $total + $info['size'] > $max) {
+                    continue; // teto descompactado
+                }
+                $conteudo = $zip->getFromIndex($i, $max - $total);
+                if (is_string($conteudo) && str_starts_with(ltrim(substr($conteudo, 0, 1024)), '%PDF-')) {
+                    $pdfs[] = $conteudo;
+                    $total += strlen($conteudo);
+                }
+            }
+            $zip->close();
+        } finally {
+            @unlink($tmp);
+        }
+
+        return $pdfs ? [$pdfs, 'zip', null] : [[], 'zip', 'O .zip não tem PDF (ou passa do limite de tamanho).'];
     }
 
     /** Download com host restrito, sem redirecionamento e com teto de tamanho. */
@@ -363,7 +592,10 @@ class AtaService
     {
         $c = $doc->contratacao;
         $cont = ['participantes' => 0, 'validos' => 0, 'pf_descartados' => 0, 'cnpj_invalidos' => 0, 'sem_cnpj' => 0,
-            'empresas_novas' => 0, 'criadas' => 0, 'atualizadas' => 0, 'ja_conhecidos' => 0, 'protegidas' => 0];
+            'empresas_novas' => 0, 'criadas' => 0, 'atualizadas' => 0, 'ja_conhecidos' => 0, 'protegidas' => 0,
+            'perdedores' => 0, 'leads_gerados' => 0];
+        $perdedoras = [];   // empresa_id => true (classificado/inabilitado/desclassificado lido na ata)
+        $inabilitadas = []; // empresa_id => Empresa (inabilitado/desclassificado: candidata a lead automático)
         $motivos = [];
         $alteracoes = [];
         $empresasAfetadas = [];
@@ -372,7 +604,7 @@ class AtaService
         $participantes = array_values(array_filter((array) ($dados['participantes'] ?? []), 'is_array'));
         $guardados = [];
 
-        DB::transaction(function () use ($doc, $c, $participantes, $confMin, &$cont, &$motivos, &$alteracoes, &$empresasAfetadas, &$guardados) {
+        DB::transaction(function () use ($doc, $c, $participantes, $confMin, &$cont, &$motivos, &$alteracoes, &$empresasAfetadas, &$guardados, &$perdedoras, &$inabilitadas) {
             $itens = $c->itens()->pluck('numero_item')->map(fn ($n) => (int) $n)->all();
             $existentes = Participacao::where('contratacao_id', $c->id)->with('empresa:id,cnpj,razao_social')->get();
             $porNome = [];
@@ -428,6 +660,12 @@ class AtaService
                 }
                 $cont['validos']++;
                 $guardados[] = $this->linhaGuardada($p, $empresa->cnpj, null);
+                if ($situacao !== 'vencedor' && $situacao !== 'participante') {
+                    $perdedoras[$empresa->id] = true;
+                }
+                if (in_array($situacao, self::PERDEDORES, true)) {
+                    $inabilitadas[$empresa->id] = $empresa;
+                }
 
                 $item = is_numeric($p['numero_item'] ?? null) && in_array((int) $p['numero_item'], $itens, true) ? (int) $p['numero_item'] : 0;
                 $novo = [
@@ -503,6 +741,10 @@ class AtaService
                 $motivos['amostra'] = "Amostra aleatória ({$amostra}%)";
             }
 
+            $cont['perdedores'] = count($perdedoras);
+            if (Instalacao::fase3b()) {
+                $doc->perdedores = $cont['perdedores'];
+            }
             $doc->forceFill([
                 'status_extracao' => $cont['validos'] > 0 || $cont['participantes'] > $cont['pf_descartados'] ? Documento::EXTRAIDO : Documento::SEM_PARTICIPANTES,
                 'tipo_identificado' => in_array($dados['tipo_documento'] ?? null, ExtracaoAta::TIPOS, true) ? $dados['tipo_documento'] : null,
@@ -522,9 +764,82 @@ class AtaService
             ])->save();
         });
 
-        $this->recalcularScores(array_keys($empresasAfetadas));
+        if (Instalacao::fase3b()) {
+            $this->atualizarUltimaPerda(array_keys($empresasAfetadas + $inabilitadas));
+            $cont['leads_gerados'] = $this->leadsParaPerdedores($doc, $inabilitadas);
+            if ($cont['leads_gerados']) {
+                $doc->forceFill(['totais' => $cont])->save();
+            }
+        }
+        $this->recalcularScores(array_keys($empresasAfetadas + $inabilitadas));
 
         return $cont;
+    }
+
+    /**
+     * forn_empresas.ultima_perda_ata_em = data mais recente em que a empresa foi inabilitada ou
+     * desclassificada segundo uma ata. Data de referência da contratação: encerramento das
+     * propostas (≈ sessão), senão a publicação. Recalculada depois de gravar e de rejeitar.
+     */
+    public function atualizarUltimaPerda(array $empresaIds): void
+    {
+        if (! $empresaIds || ! Instalacao::fase3b()) {
+            return;
+        }
+        $linhas = Participacao::query()->whereIn('empresa_id', $empresaIds)
+            ->where('origem', Participacao::ORIGEM_ATA)->whereIn('situacao', self::PERDEDORES)
+            ->with('contratacao:id,data_publicacao,payload')->get(['id', 'empresa_id', 'contratacao_id']);
+        $datas = [];
+        foreach ($linhas as $l) {
+            $ref = $this->dataReferencia($l->contratacao);
+            if ($ref && (! isset($datas[$l->empresa_id]) || $ref > $datas[$l->empresa_id])) {
+                $datas[$l->empresa_id] = $ref;
+            }
+        }
+        foreach ($empresaIds as $id) {
+            Empresa::whereKey($id)->update(['ultima_perda_ata_em' => $datas[$id] ?? null]);
+        }
+    }
+
+    private function dataReferencia(?Contratacao $c): ?string
+    {
+        if (! $c) {
+            return null;
+        }
+        $bruto = ($c->payload ?? [])['dataEncerramentoProposta'] ?? null;
+        try {
+            $data = $bruto ? \Illuminate\Support\Carbon::parse($bruto) : $c->data_publicacao;
+        } catch (Throwable) {
+            $data = $c->data_publicacao;
+        }
+
+        return $data?->format('Y-m-d');
+    }
+
+    /** Lead automático para inabilitado/desclassificado recente (Configurações › liga/desliga). */
+    private function leadsParaPerdedores(Documento $doc, array $empresas): int
+    {
+        if (! $empresas || ! $this->config->get('leads_perdedor_ata')) {
+            return 0;
+        }
+        $criados = 0;
+        foreach ($empresas as $empresa) {
+            $empresa->refresh();
+            if (! $empresa->perdeuRecentemente()) {
+                continue;
+            }
+            try {
+                $lead = $this->leads->criarParaEmpresa($empresa);
+                if ($lead && $lead->wasRecentlyCreated) {
+                    $lead->forceFill(['origem_documento_id' => $doc->id])->save();
+                    $criados++;
+                }
+            } catch (Throwable $e) {
+                Log::warning('[fornecedores] lead automático da ata '.$doc->id.': '.$e->getMessage());
+            }
+        }
+
+        return $criados;
     }
 
     /** O que fica guardado de cada linha (sem nada que identifique pessoa física). */
@@ -588,9 +903,27 @@ class AtaService
             return $desfeitas;
         });
 
+        if (Instalacao::fase3b()) {
+            $this->atualizarUltimaPerda(array_keys($empresas));
+            $this->removerLeadsDaAta($doc);
+        }
         $this->recalcularScores(array_keys($empresas));
 
         return $n;
+    }
+
+    /**
+     * Lead que a ata criou e ninguém tocou (ainda "novo", sem responsável e sem atividade) sai junto
+     * com a rejeição. Lead já trabalhado fica: só perde o vínculo com o documento.
+     */
+    private function removerLeadsDaAta(Documento $doc): void
+    {
+        foreach (Lead::where('origem_documento_id', $doc->id)->get() as $lead) {
+            $intocado = $lead->etapa === 'novo' && ! $lead->responsavel_id
+                && ! \App\Models\Fornecedores\LeadAtividade::where('lead_id', $lead->id)->exists()
+                && ! DB::table('forn_rota_itens')->where('lead_id', $lead->id)->exists();
+            $intocado ? $lead->delete() : $lead->forceFill(['origem_documento_id' => null])->save();
+        }
     }
 
     private function exigirRevisavel(Documento $doc): void
@@ -619,10 +952,15 @@ class AtaService
     public function atualizarContratacao(Contratacao $c): void
     {
         $max = $this->maxTentativas();
-        $docs = $c->documentos()->get(['id', 'status_extracao', 'tentativas']);
+        $docs = $c->documentos()->get(['id', 'status_extracao', 'tentativas', 'erro']);
         $abertos = $docs->reject(fn ($d) => $d->finalizado($max));
 
-        if ($abertos->contains('status_extracao', Documento::AGUARDANDO)) {
+        $aguardando = $abertos->where('status_extracao', Documento::AGUARDANDO);
+        if ($aguardando->isNotEmpty()) {
+            if ($aguardando->every(fn ($d) => $d->erro === self::ADIADO)) {
+                $this->adiarContratacao($c); // só sobrou o que ficou para amanhã
+            }
+
             return; // ainda há documento a processar nesta rodada
         }
         if ($abertos->isNotEmpty()) { // só erros com tentativa sobrando: volta para a fila
@@ -653,6 +991,7 @@ class AtaService
         if ($ids) {
             foreach (Contratacao::whereIn('id', $ids)->where('atas_status', 'processando')->get() as $c) {
                 Documento::where('contratacao_id', $c->id)->where('status_extracao', Documento::AGUARDANDO)
+                    ->where(fn ($q) => $q->whereNull('erro')->orWhere('erro', '<>', self::ADIADO))
                     ->update(['status_extracao' => Documento::ERRO, 'tentativas' => DB::raw('tentativas + 1'), 'erro' => 'A rodada terminou sem processar o documento.']);
                 $c->forceFill([
                     'atas_status' => 'erro', 'atas_tentativas' => (int) $c->atas_tentativas + 1,

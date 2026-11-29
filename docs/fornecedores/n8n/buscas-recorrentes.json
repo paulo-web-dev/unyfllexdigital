@@ -1,0 +1,119 @@
+{
+  "name": "Fornecedores · Buscas recorrentes",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 * * *"
+            }
+          ]
+        }
+      },
+      "id": "0f0a0004-0000-4000-8000-000000000001",
+      "name": "Todo dia às 6h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// [CONFIGURAR] URL pública do Laravel (a mesma de FORNECEDORES_CALLBACK_URL).\n// O Laravel cria uma busca por alvo ativo (últimos N dias, endpoint /contratacoes/atualizacao) e\n// dispara o workflow busca-pncp para cada uma. Rodar duas vezes no mesmo dia não duplica.\nconst LARAVEL_BASE = 'https://digital.unyflex.com.br';\nreturn [{ json: { url: `${LARAVEL_BASE.replace(/\\/$/, '')}/api/n8n/fornecedores/recorrentes/rodar` } }];\n"
+      },
+      "id": "0f0a0004-0000-4000-8000-000000000002",
+      "name": "Configuração",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 120000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ origem: \"agendado\" }) }}"
+      },
+      "id": "0f0a0004-0000-4000-8000-000000000003",
+      "name": "Pedir rodada ao Laravel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURAR",
+          "name": "Fornecedores · X-Webhook-Secret"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 30000
+    },
+    {
+      "parameters": {
+        "content": "## Fornecedores · Buscas recorrentes\n\n1. Em **Configuração**, troque `LARAVEL_BASE` pela URL pública do Laravel.\n2. Use a mesma credencial *Header Auth* (`X-Webhook-Secret` = `FORNECEDORES_N8N_SECRET`).\n3. Fuso do workflow: America/Sao_Paulo (Settings › Timezone).\n\nQuem cria as buscas e dispara o workflow **busca-pncp** é o Laravel. Os alvos (UF/município + modalidades) ficam em Buscas › Recorrentes, e o volume de cada rodada aparece lá e no Dashboard.",
+        "height": 280,
+        "width": 440
+      },
+      "id": "0f0a0004-0000-4000-8000-000000000004",
+      "name": "Leia-me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -160
+      ]
+    }
+  ],
+  "connections": {
+    "Todo dia às 6h": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração": {
+      "main": [
+        [
+          {
+            "node": "Pedir rodada ao Laravel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "timezone": "America/Sao_Paulo"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

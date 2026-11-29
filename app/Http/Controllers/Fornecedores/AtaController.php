@@ -49,6 +49,11 @@ class AtaController extends Controller
             'naFila' => $this->service->contarPendentes(),
             'iaConfigurada' => $claude->configurado(),
             'webhook' => (bool) config('fornecedores.atas.webhook'),
+            'fase3b' => Instalacao::fase3b(),
+            'uso' => $this->service->limiteDiario(),
+            'retorno' => $this->service->retornoMes(),
+            'automatico' => $this->service->automaticoAtivo(),
+            'automaticoLigado' => (bool) app(\App\Services\Fornecedores\ConfigService::class)->get('atas_automatico'),
         ]);
     }
 

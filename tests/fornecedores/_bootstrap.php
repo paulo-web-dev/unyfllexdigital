@@ -136,6 +136,16 @@ if ($FORN_MODO === 'sqlite') {
 // ------------------------------------------------------------------ 4. helpers comuns
 $GLOBALS['falhas'] = 0;
 $GLOBALS['oks'] = 0;
+$GLOBALS['forn_chegou_ao_fim'] = false;
+
+// Exceção não tratada no meio da bateria (o handler do Laravel imprime e pode sair com código 0):
+// se forn_teste_fim() não rodou, a bateria FALHA.
+register_shutdown_function(function () {
+    if (empty($GLOBALS['forn_chegou_ao_fim'])) {
+        echo PHP_EOL.'*** BATERIA INTERROMPIDA antes do fim (exceção ou exit): conta como FALHA ***'.PHP_EOL;
+        exit(1);
+    }
+});
 
 function ok($c, $m)
 {
@@ -162,6 +172,9 @@ function forn_teste_schema(int $fase): void
         if ($fase >= 3) {
             $arquivos[] = '005_fase3.sql';
         }
+        if ($fase >= 4) { // 4 = Fase 3B
+            $arquivos[] = '006_fase3b.sql';
+        }
         foreach ($arquivos as $a) {
             DB::unprepared(file_get_contents($root.'/database/fornecedores/'.$a));
         }
@@ -179,6 +192,7 @@ function forn_teste_schema(int $fase): void
 function forn_teste_fim(): never
 {
     global $FORN_MODO;
+    $GLOBALS['forn_chegou_ao_fim'] = true;
     secao('Trava ONLY_FULL_GROUP_BY (MySQL 8)');
     forn_conferir_full_group_by();
     $f = $GLOBALS['falhas'];

@@ -10,6 +10,9 @@
             <p>Cada busca percorre a API do PNCP por município e período e traz contratações, itens e vencedores.</p>
         </div>
         <div class="fx-actions">
+            @if (\App\Services\Fornecedores\Instalacao::fase3b())
+                <a href="{{ route('forn.recorrentes.index') }}" class="btn btn-outline-gold"><i data-lucide="calendar-clock"></i> Recorrentes</a>
+            @endif
             <a href="{{ route('forn.buscas.create') }}" class="btn btn-gold"><i data-lucide="plus"></i> Nova busca</a>
         </div>
     </div>
@@ -79,7 +82,7 @@
                                 </td>
                                 <td class="text-end">{{ F::numero($b->total_contratacoes) }}</td>
                                 <td class="text-end fw-semibold">{{ F::numero($b->total_empresas_novas) }}</td>
-                                <td class="small fx-muted">{{ F::dataHora($b->created_at) }}<br>{{ $b->usuario->nome ?? '' }}</td>
+                                <td class="small fx-muted">{{ F::dataHora($b->created_at) }}<br>{{ $b->alvo_id ? 'Rodada diária' : ($b->usuario->nome ?? '') }}</td>
                             </tr>
                         @endforeach
                         </tbody>

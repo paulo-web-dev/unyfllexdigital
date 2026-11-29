@@ -139,5 +139,30 @@ console.log('== Workflow atas-pncp');
   ok(erro[0].json.callback === 'CB-FIM' && erro[0].json.corpo.erro_rodada === 'Code node quebrou', 'erro na rodada: final com erro_rodada');
 }
 
+// ------------------------------------------------------------------ busca-pncp: endpoint (Fase 3B)
+console.log('== Workflow busca-pncp · endpoint');
+{
+  const urls = [];
+  const helpers = { async httpRequest(o) { urls.push(o.url); return o.url.includes('/contratacoes/') ? { statusCode: 200, body: { data: [], totalPaginas: 0 } } : { statusCode: 404, body: null }; } };
+  const preparar = codigo('busca-pncp.json', 'Preparar estado');
+  const buscar = codigo('busca-pncp.json', 'Buscar página PNCP');
+  const corpo = (endpoint) => ({ body: { busca_id: 1, execucao_id: 2, endpoint, filtros: { uf: 'PR', data_inicial: '20261128', data_final: '20261129' }, modalidades: [6], progresso: {}, callbacks: { lote: 'L', concluida: 'C', erro: 'E' } } });
+  for (const [ep, esperado] of [['atualizacao', '/contratacoes/atualizacao'], [undefined, '/contratacoes/publicacao'], ['../../x', '/contratacoes/publicacao']]) {
+    urls.length = 0;
+    const est = (await rodar(preparar, helpers, corpo(ep)))[0].json;
+    await rodar(buscar, helpers, est);
+    ok(urls[0] && urls[0].endsWith(esperado), `endpoint ${JSON.stringify(ep)} → ${esperado}`);
+  }
+}
+
+// ------------------------------------------------------------------ buscas-recorrentes
+console.log('== Workflow buscas-recorrentes');
+{
+  const out = await rodar(codigo('buscas-recorrentes.json', 'Configuração'), {}, {});
+  ok(out[0].json.url.endsWith('/api/n8n/fornecedores/recorrentes/rodar'), 'chama a rodada no Laravel');
+  const wf = JSON.parse(readFileSync(join(raiz, 'docs', 'fornecedores', 'n8n', 'buscas-recorrentes.json'), 'utf8'));
+  ok(wf.nodes.find((n) => n.type.endsWith('scheduleTrigger')).parameters.rule.interval[0].expression === '0 6 * * *' && wf.settings.timezone === 'America/Sao_Paulo', 'todo dia às 6h, fuso de Brasília');
+}
+
 console.log(`\n${falhas === 0 ? `TUDO OK (${oks} verificações, workflows n8n)` : `${falhas} FALHA(S) de ${falhas + oks}`}`);
 process.exit(falhas ? 1 : 0);

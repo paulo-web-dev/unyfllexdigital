@@ -149,6 +149,44 @@
             </div>
         </div>
 
+        @if ($fase3b && $retornoAtas)
+            @php
+                $r = $retornoAtas;
+                $usd = fn ($v) => $v === null ? '—' : 'US$ '.number_format((float) $v, 2, ',', '.');
+                $usd4 = fn ($v) => $v === null ? '—' : 'US$ '.number_format((float) $v, 4, ',', '.');
+            @endphp
+            <div class="row g-3 mb-3">
+                <div class="col-lg-7">
+                    <div class="fx-card h-100">
+                        <div class="fx-card__head"><h2>Retorno das atas</h2><a href="{{ route('forn.atas.index', ['revisao' => '']) }}" class="small">{{ \Illuminate\Support\Str::ucfirst(\App\Services\Fornecedores\Tempo::agora()->translatedFormat('F')) }} · ver atas ›</a></div>
+                        <div class="fx-card__body">
+                            <div class="row g-3">
+                                <div class="col-6 col-md-4"><div class="fx-kpi__label">Documentos lidos</div><div class="fs-4 fw-bold">{{ F::numero($r['documentos_lidos']) }}</div><div class="small fx-muted">{{ F::numero($r['leituras_ia']) }} chamada(s) à IA</div></div>
+                                <div class="col-6 col-md-4"><div class="fx-kpi__label">Trouxeram perdedor</div><div class="fs-4 fw-bold">{{ $r['pct_com_perdedor'] !== null ? F::numero($r['pct_com_perdedor'], 1).'%' : '—' }}</div><div class="small fx-muted">{{ F::numero($r['com_perdedor']) }} documento(s)</div></div>
+                                <div class="col-6 col-md-4"><div class="fx-kpi__label">Custo no mês</div><div class="fs-4 fw-bold">{{ $r['custo_brl'] !== null ? F::moeda($r['custo_brl']) : $usd($r['custo_usd']) }}</div><div class="small fx-muted">{{ $usd($r['custo_usd']) }}@if ($r['custo_medio_usd'] !== null) · média {{ $usd4($r['custo_medio_usd']) }}/leitura @endif</div></div>
+                                <div class="col-6 col-md-4"><div class="fx-kpi__label">Leads gerados por ata</div><div class="fs-4 fw-bold">{{ F::numero($r['leads_gerados']) }}</div></div>
+                                <div class="col-6 col-md-4"><div class="fx-kpi__label">Custo por lead</div><div class="fs-4 fw-bold">{{ $r['custo_por_lead_brl'] !== null ? F::moeda($r['custo_por_lead_brl']) : $usd($r['custo_por_lead_usd']) }}</div></div>
+                                <div class="col-6 col-md-4"><div class="fx-kpi__label">Hoje</div><div class="fs-4 fw-bold">{{ F::numero($uso['documentos']) }}/{{ F::numero($uso['max_documentos']) }}</div>
+                                    <div class="small fx-muted">{{ $uso['custo_brl'] !== null ? F::moeda($uso['custo_brl']).' de '.F::moeda($uso['max_brl']) : $usd($uso['custo_usd']) }}</div></div>
+                            </div>
+                            <hr>
+                            <p class="small mb-0">
+                                Modo automático:
+                                @if ($uso['automatico']) <span class="fx-badge fx-badge--success">ativo</span>
+                                @elseif ($uso['automatico_ligado']) <span class="fx-badge fx-badge--warning">bloqueado: preencha a cotação do dólar</span>
+                                @else <span class="fx-badge fx-badge--neutral">desligado</span> @endif
+                                @if ($uso['atingido']) · <span class="text-warning fw-semibold">{{ ucfirst($uso['atingido']) }} atingido hoje</span>@endif
+                                @if ($r['cotacao'] === null) · <span class="fx-muted">valores em US$ (sem cotação em Configurações)</span>@endif
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-5">
+                    @include('fornecedores.buscas._rodadas', ['rodadas' => $rodadas, 'titulo' => 'Rodadas diárias', 'compacto' => true])
+                </div>
+            </div>
+        @endif
+
         <div class="row g-3 mb-3">
             <div class="col-lg-8">
                 <div class="fx-card h-100">

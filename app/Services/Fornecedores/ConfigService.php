@@ -15,6 +15,7 @@ class ConfigService
         'score_pesos' => [
             'perdeu' => 30, 'venceu' => 10, 'participacao_12m' => 3, 'participacao_12m_max' => 20,
             'porte_me_epp' => 15, 'sede_municipio' => 10, 'sede_uf' => 5, 'telefone' => 15, 'recente_60d' => 10,
+            'perdeu_recente_ata' => 25,
         ],
         'motivos_perda' => ['Sem interesse', 'Sem orçamento', 'Já fez o treinamento', 'Escolheu concorrente', 'Não participa mais de licitações', 'CNPJ inativo', 'Outro'],
         'dias_sem_contato' => 15,
@@ -29,6 +30,15 @@ class ConfigService
         'atas_automatico' => false,
         'atas_amostra_percentual' => 10,
         'atas_confianca_minima' => 70,
+        // Fase 3B — filtros e freios de custo das atas, lead para perdedor recente
+        'atas_incluir_homologacao' => false,
+        'atas_sistemas_pular' => ['AZ INFORMATICA'],
+        'atas_modalidades_auto' => [6, 4],
+        'atas_limite_documentos_dia' => 30,
+        'atas_limite_custo_dia_brl' => 15,
+        'cotacao_dolar' => null, // vazio de propósito: sem cotação o modo automático não roda
+        'leads_perdedor_ata' => true,
+        'perdedor_recente_dias' => 60,
     ];
 
     private static ?array $cache = null;
