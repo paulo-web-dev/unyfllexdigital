@@ -49,14 +49,50 @@ return [
         'reserva_minutos' => 30,
     ],
 
-    // Claude Platform (uso a partir da Fase 2/3 — ClaudeService).
+    // Claude Platform (ClaudeService). Chamada direta à Messages API via Http (sem SDK).
+    // Sem api_key: nada é chamado (o documento fica com erro "IA não configurada").
     'anthropic' => [
         'api_key' => env('FORNECEDORES_ANTHROPIC_API_KEY', ''),
+        'url' => env('FORNECEDORES_ANTHROPIC_URL', 'https://api.anthropic.com/v1/messages'),
+        'versao_api' => '2026-10-21',
         'model' => env('FORNECEDORES_ANTHROPIC_MODEL', 'claude-sonnet-5-5'),
-        'timeout' => (int) env('FORNECEDORES_ANTHROPIC_TIMEOUT', 120),
-        // Preço em US$ por milhão de tokens, para o custo estimado em forn_execucoes.
-        'preco_entrada_milhao' => (float) env('FORNECEDORES_ANTHROPIC_PRECO_ENTRADA', 3.00),
-        'preco_saida_milhao' => (float) env('FORNECEDORES_ANTHROPIC_PRECO_SAIDA', 15.00),
+        'timeout' => (int) env('FORNECEDORES_ANTHROPIC_TIMEOUT', 180),
+        'max_tokens' => (int) env('FORNECEDORES_ANTHROPIC_MAX_TOKENS', 16000),
+        // low | medium | high — extração de ata é tarefa objetiva; medium equilibra custo e qualidade.
+        'effort' => env('FORNECEDORES_ANTHROPIC_EFFORT', 'medium'),
+        // Recusa do classificador de segurança → a API refaz no modelo de reserva: parâmetro "fallbacks": "default"
+        // + header anthropic-beta: server-side-fallback-2026-07-01 (docs: build-with-claude/refusals-and-fallback).
+        // Desligado por padrão: a doc (29/11/2026) não lista explicitamente o claude-sonnet-5-5 como suportado.
+        'fallbacks' => (bool) env('FORNECEDORES_ANTHROPIC_FALLBACKS', false),
+        // Preço em US$ por milhão de tokens, para o custo estimado em forn_execucoes (Sonnet 5.5: 2 / 10).
+        'preco_entrada_milhao' => (float) env('FORNECEDORES_ANTHROPIC_PRECO_ENTRADA', 2.00),
+        'preco_saida_milhao' => (float) env('FORNECEDORES_ANTHROPIC_PRECO_SAIDA', 10.00),
+    ],
+
+    // Atas com IA (Fase 3). O n8n (docs/fornecedores/n8n/atas-pncp.json) pede a fila, lista os
+    // anexos no PNCP e pede ao Laravel para processar cada documento escolhido. O Laravel baixa
+    // o PDF (só dos hosts abaixo), chama a IA e grava as participações (origem ata_ia).
+    'atas' => [
+        'webhook' => env('FORNECEDORES_N8N_WEBHOOK_ATAS', ''),
+        'lote' => (int) env('FORNECEDORES_ATAS_LOTE', 5),               // contratações por rodada
+        'max_documentos' => (int) env('FORNECEDORES_ATAS_MAX_DOCUMENTOS', 3), // por contratação
+        'max_bytes' => (int) env('FORNECEDORES_ATAS_MAX_BYTES', 20 * 1024 * 1024),
+        'max_tentativas' => 3,
+        'reserva_minutos' => 90,
+        'download_timeout' => 60,
+        'hosts_permitidos' => ['pncp.gov.br', 'www.pncp.gov.br'],
+        'url_arquivos' => 'https://pncp.gov.br/api/pncp/v1/orgaos/{cnpj}/compras/{ano}/{sequencial}/arquivos',
+        // Arquivos guardados fora de public/ (download só pelo painel, admin/gestor).
+        'pasta' => 'fornecedores/atas',
+        // Seleção pelo TÍTULO do anexo, normalizado (sem acento, minúsculo, só letras/números).
+        // Palavra inteira; terminando em * = prefixo (homolog* casa homologacao/homologado).
+        // Excluir vence incluir. Só PDF é processado (a IA lê PDF, inclusive escaneado).
+        'incluir' => ['ata', 'atas', 'sessao', 'julgamento', 'resultado*', 'homolog*', 'adjudic*', 'habilit*',
+            'inabilit*', 'desclassific*', 'classific*', 'disputa', 'lances', 'recurso*', 'relatorio final',
+            'mapa de apuracao', 'propostas'],
+        'excluir' => ['edital', 'termo de referencia', 'estudo tecnico*', 'minuta', 'formulario*', 'declarac*',
+            'parecer', 'aviso*', 'publicac*', 'registro de preco*', 'arp', 'contrato', 'empenho', 'aditivo',
+            'projeto basico', 'etp', 'dfd', 'impugnac*', 'esclarecimento*', 'errata', 'revogac*', 'anulac*'],
     ],
 
     'pncp' => [

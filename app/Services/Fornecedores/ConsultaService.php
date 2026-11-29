@@ -41,12 +41,23 @@ class ConsultaService
 
     public function contratacoes(Request $r): LengthAwarePaginator
     {
-        $texto = trim((string) $r->query('q', ''));
-        $orgao = trim((string) $r->query('orgao', ''));
-        $municipio = trim((string) $r->query('municipio', ''));
+        return $this->filtroContratacoes($r)
+            ->withCount('participacoes')
+            ->orderByDesc('data_publicacao')->orderByDesc('id')
+            ->paginate(25)->withQueryString();
+    }
+
+    /** Filtros de contratações que a lista e o "Processar atas das filtradas" compartilham. */
+    public const FILTROS_CONTRATACAO = ['q', 'orgao', 'municipio', 'uf', 'modalidade', 'busca', 'de', 'ate', 'atas'];
+
+    public function filtroContratacoes(Request $r): Builder
+    {
+        $texto = trim((string) $r->input('q', ''));
+        $orgao = trim((string) $r->input('orgao', ''));
+        $municipio = trim((string) $r->input('municipio', ''));
+        $atas = (string) $r->input('atas', '');
 
         return Contratacao::query()
-            ->withCount('participacoes')
             ->when($texto !== '', fn ($q) => $q->where(fn ($w) => $w->where('objeto', 'like', '%'.$this->like($texto).'%')->orWhere('numero_controle_pncp', 'like', '%'.$this->like($texto).'%')))
             ->when($orgao !== '', function ($q) use ($orgao) {
                 $cnpj = preg_replace('/\D/', '', $orgao);
@@ -54,13 +65,12 @@ class ConsultaService
                     ->when(strlen($cnpj) >= 8, fn ($x) => $x->orWhere('orgao_cnpj', 'like', $cnpj.'%')));
             })
             ->when($municipio !== '', fn ($q) => $q->where(fn ($w) => $w->where('municipio', 'like', '%'.$this->like($municipio).'%')->orWhere('codigo_ibge', $municipio)))
-            ->when($r->filled('uf'), fn ($q) => $q->where('uf', strtoupper($r->query('uf'))))
-            ->when($r->filled('modalidade'), fn ($q) => $q->where('modalidade', (int) $r->query('modalidade')))
-            ->when($r->filled('busca'), fn ($q) => $q->daBusca((int) $r->query('busca')))
-            ->when($r->filled('de'), fn ($q) => $q->whereDate('data_publicacao', '>=', $r->query('de')))
-            ->when($r->filled('ate'), fn ($q) => $q->whereDate('data_publicacao', '<=', $r->query('ate')))
-            ->orderByDesc('data_publicacao')->orderByDesc('id')
-            ->paginate(25)->withQueryString();
+            ->when($r->filled('uf'), fn ($q) => $q->where('uf', strtoupper((string) $r->input('uf'))))
+            ->when($r->filled('modalidade'), fn ($q) => $q->where('modalidade', (int) $r->input('modalidade')))
+            ->when($r->filled('busca'), fn ($q) => $q->daBusca((int) $r->input('busca')))
+            ->when($r->filled('de'), fn ($q) => $q->whereDate('data_publicacao', '>=', $r->input('de')))
+            ->when($r->filled('ate'), fn ($q) => $q->whereDate('data_publicacao', '<=', $r->input('ate')))
+            ->when($atas !== '' && array_key_exists($atas, Contratacao::ATAS_ROTULOS) && Instalacao::fase3(), fn ($q) => $q->where('atas_status', $atas));
     }
 
     /** Filtros de empresas que a lista, o "Gerar leads" e o "Enriquecer" compartilham. */

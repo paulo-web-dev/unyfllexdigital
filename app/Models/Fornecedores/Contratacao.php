@@ -16,6 +16,16 @@ class Contratacao extends Model
         'numero_controle_pncp', 'busca_id', 'orgao_cnpj', 'orgao_nome', 'ano_compra', 'sequencial_compra',
         'uf', 'municipio', 'codigo_ibge', 'modalidade', 'modalidade_nome', 'objeto', 'valor_estimado',
         'valor_homologado', 'data_publicacao', 'situacao', 'atas_processadas', 'payload',
+        // Fase 3 (005_fase3.sql)
+        'atas_status', 'atas_tentativas', 'atas_erro', 'atas_solicitado_em', 'atas_reservado_em', 'atas_processadas_em',
+    ];
+
+    public const ATAS_ROTULOS = [
+        'pendente' => 'Na fila',
+        'processando' => 'Processando',
+        'ok' => 'Processadas',
+        'sem_ata' => 'Sem ata no PNCP',
+        'erro' => 'Erro',
     ];
 
     protected $casts = [
@@ -27,6 +37,10 @@ class Contratacao extends Model
         'data_publicacao' => 'datetime',
         'atas_processadas' => 'boolean',
         'payload' => 'array',
+        'atas_tentativas' => 'integer',
+        'atas_solicitado_em' => 'datetime',
+        'atas_reservado_em' => 'datetime',
+        'atas_processadas_em' => 'datetime',
     ];
 
     /** Primeira busca que encontrou esta contratação. */
@@ -64,6 +78,12 @@ class Contratacao extends Model
     public function participacoes(): HasMany
     {
         return $this->hasMany(Participacao::class, 'contratacao_id');
+    }
+
+    /** Documentos (anexos candidatos a ata) — sem ordenação (segura para agregar). */
+    public function documentos(): HasMany
+    {
+        return $this->hasMany(Documento::class, 'contratacao_id');
     }
 
     /** Página da contratação no portal do PNCP. */

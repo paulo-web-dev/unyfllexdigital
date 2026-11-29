@@ -18,6 +18,7 @@ php tests/fornecedores/rodar.php --mysql-bin="C:\Users\paulo\mysql-8.4\mysql-8.4
 php tests/fornecedores/rodar.php                      # tudo, com o mysqld padrão (MariaDB do XAMPP)
 php tests/fornecedores/rodar.php --banco=sqlite       # rápido, sem servidor MySQL
 php tests/fornecedores/rodar.php --suite=fase2 --etapas=enriquecimento,leads
+php tests/fornecedores/rodar.php --suite=fase3        # atas com IA (PNCP, n8n e Claude simulados)
 php tests/fornecedores/rodar.php --suite=n8n          # só a simulação dos workflows
 ```
 
@@ -47,7 +48,7 @@ Validação feita em 27/11/2026: com o bug da rota reintroduzido de propósito, 
 | Opção | Valores | Padrão |
 |---|---|---|
 | `--banco` | `ambos`, `sqlite`, `isolado` | `ambos` |
-| `--suite` | `todas`, `fase1`, `fase2`, `n8n` | `todas` |
+| `--suite` | `todas`, `fase1`, `fase2`, `fase3`, `n8n` | `todas` |
 | `--etapas` | etapas da Fase 2, na ordem: `enriquecimento,leads,rotas,agenda,dashboard`. Há também `visual`, que só monta um cenário para inspeção | todas |
 | `--mysql-bin` | pasta do `mysqld` (nesta máquina: `C:\Users\paulo\mysql-8.4\mysql-8.4.13.1-winx64\bin`) | `$FORN_TESTE_MYSQL_BIN`, depois `C:\xampp\mysql\bin`, depois o PATH |
 
@@ -94,7 +95,10 @@ Regra de código que evita esse erro: relações `hasMany` ficam **sem `orderBy`
 
 O que a simulação cobre:
 - **busca-pncp:** retomada, paginação, 204 sem resultado e retry após 503;
-- **enriquecimento-cnpj:** remoção do QSA, 404, backoff em 429 e lotes de envio.
+- **enriquecimento-cnpj:** remoção do QSA, 404, backoff em 429 e lotes de envio;
+- **atas-pncp:** listagem de anexos (200/404/503/400), campos enxutos, separação por documento, item marcador quando não há documento e fechamento da rodada.
+
+A bateria `fase3` não usa rede: PNCP, n8n e Claude Platform são simulados com `Http::fake` e os arquivos ficam em `Storage::fake`. Ela confere o corpo enviado à IA (versão da API, saída estruturada, fallback, PDF em base64), a LGPD (CPF nunca gravado) e o desfazer da rejeição. No servidor isolado, roda o `005_fase3.sql` duas vezes para provar que é idempotente.
 
 ## Arquivos
 
@@ -107,6 +111,7 @@ tests/fornecedores/
   fase1.php            Fases 0 e 1: auth, usuários, buscas, callbacks PNCP, rate limiter…
   fase2.php            Fase 2: dados-base + etapas abaixo
   fase2/*.php          enriquecimento, leads (ficha/kanban), rotas, agenda, dashboard, visual
+  fase3.php            Fase 3: fila de atas, anexos, documento + IA, revisão, falhas, integrações
   n8n/simular.mjs      simulação dos workflows n8n
 ```
 

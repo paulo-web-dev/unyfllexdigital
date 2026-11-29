@@ -25,6 +25,10 @@ class ConfigService
         'enriquecer_ufs' => [],
         'sede_codigo_ibge' => '4106902',
         'sede_uf' => 'PR',
+        // Fase 3 — atas com IA
+        'atas_automatico' => false,
+        'atas_amostra_percentual' => 10,
+        'atas_confianca_minima' => 70,
     ];
 
     private static ?array $cache = null;

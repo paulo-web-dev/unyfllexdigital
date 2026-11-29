@@ -119,6 +119,29 @@
                         </div>
                     </div>
 
+                    @if ($fase3)
+                        <div class="fx-card mb-3">
+                            <div class="fx-card__head"><h2>Atas com IA</h2></div>
+                            <div class="fx-card__body">
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="atas_automatico" name="atas_automatico" value="1" @checked(old('atas_automatico', $c['atas_automatico']))>
+                                    <label class="form-check-label" for="atas_automatico"><strong>Processar atas automaticamente</strong><br><span class="small fx-muted">Desligado: só as contratações pedidas pelo botão "Processar atas". Ligado: entram também todas as contratações com resultado. Cada documento custa uma chamada à IA.</span></label>
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-6">
+                                        <label class="form-label small" for="atas_amostra_percentual">Amostra para revisão (%)</label>
+                                        <input type="number" id="atas_amostra_percentual" name="atas_amostra_percentual" min="0" max="100" value="{{ old('atas_amostra_percentual', $c['atas_amostra_percentual']) }}" class="form-control form-control-sm @error('atas_amostra_percentual') is-invalid @enderror">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small" for="atas_confianca_minima">Confiança mínima (%)</label>
+                                        <input type="number" id="atas_confianca_minima" name="atas_confianca_minima" min="0" max="100" value="{{ old('atas_confianca_minima', $c['atas_confianca_minima']) }}" class="form-control form-control-sm @error('atas_confianca_minima') is-invalid @enderror">
+                                    </div>
+                                </div>
+                                <div class="form-text">Vão sempre para revisão: CNPJ inválido, linha abaixo da confiança mínima e ata que contradiz a API (vencedor × inabilitado). Além desses, a amostra sorteia o percentual acima.</div>
+                            </div>
+                        </div>
+                    @endif
+
                     <button class="btn btn-gold w-100"><i data-lucide="save"></i> Salvar configurações</button>
                 </div>
             </div>

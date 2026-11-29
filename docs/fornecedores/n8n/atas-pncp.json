@@ -1,0 +1,521 @@
+{
+  "name": "Fornecedores · Atas com IA",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "0f0a0003-0000-4000-8000-000000000001",
+      "name": "A cada 30 min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fornecedores/atas-pncp",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "0f0a0003-0000-4000-8000-000000000002",
+      "name": "Processar agora (webhook)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        400
+      ],
+      "webhookId": "3c4d5e6f-7a8b-4c9d-8e0f-a1b2c3d4e5f7",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURAR",
+          "name": "Fornecedores · X-Webhook-Secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// [CONFIGURAR] URL pública do Laravel (a mesma de FORNECEDORES_CALLBACK_URL).\n// Contratações por rodada: cada uma pode ter até 3 documentos, e cada documento leva de 20 s a 2 min\n// (download + IA). 5 por rodada cabe com folga no intervalo de 30 min.\nconst LARAVEL_BASE = 'https://digital.unyflex.com.br';\nconst LIMITE_POR_RODADA = 5;\n\nconst entrada = $input.first().json || {};\nconst corpo = entrada.body || {};\nconst limite = Math.max(1, Math.min(50, Number(corpo.limite) || LIMITE_POR_RODADA));\n\nreturn [{\n  json: {\n    pendentes_url: `${LARAVEL_BASE.replace(/\\/$/, '')}/api/n8n/fornecedores/atas/pendentes?limite=${limite}`,\n    origem: corpo.origem || 'agendado',\n  },\n}];\n"
+      },
+      "id": "0f0a0003-0000-4000-8000-000000000003",
+      "name": "Configuração",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.pendentes_url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "0f0a0003-0000-4000-8000-000000000004",
+      "name": "Pedir pendentes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURAR",
+          "name": "Fornecedores · X-Webhook-Secret"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "0f0a0003-0000-4000-8000-000000000905",
+              "leftValue": "={{ $json.total }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0f0a0003-0000-4000-8000-000000000005",
+      "name": "Tem contratação?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Lista os anexos de cada contratação na API pública do PNCP (sem autenticação), UMA POR VEZ.\n// 429/5xx/timeout → backoff 5 s, 20 s, 60 s. 404 = contratação sem anexos (o Laravel trata).\n// Só repassa os campos que o Laravel usa. Quem escolhe os documentos é o Laravel (pelo título).\n// Saída: um item por contratação, com o corpo do callback atas/arquivos.\n// [CONFIRMAR] this.helpers.httpRequest e setTimeout disponíveis no Code node da sua versão.\n\nconst fila = $input.first().json;\nconst lista = Array.isArray(fila.contratacoes) ? fila.contratacoes : [];\nif (!fila.execucao_id || lista.length === 0) {\n  return [];\n}\n\nconst helpers = this.helpers;\nconst dormir = (ms) => new Promise((r) => setTimeout(r, ms));\nconst ESPERAS = [5000, 20000, 60000];\nconst CAMPOS = ['sequencialDocumento', 'titulo', 'tipoDocumentoId', 'tipoDocumentoNome', 'url', 'uri', 'statusAtivo', 'dataPublicacaoPncp'];\n\nfunction enxugar(a) {\n  const o = {};\n  for (const k of CAMPOS) if (a && a[k] !== undefined) o[k] = a[k];\n  return o;\n}\n\nasync function listar(c) {\n  let ultimo = { ok: false, status_http: null, erro: 'sem resposta', arquivos: [] };\n  for (let t = 0; t <= ESPERAS.length; t++) {\n    try {\n      const resp = await helpers.httpRequest({\n        method: 'GET', url: c.url_arquivos, json: true, timeout: 30000,\n        returnFullResponse: true, ignoreHttpStatusErrors: true,\n        headers: { accept: 'application/json' },\n      });\n      const s = Number(resp.statusCode);\n      if (s >= 200 && s < 300) {\n        const dados = Array.isArray(resp.body) ? resp.body : [];\n        return { ok: true, status_http: s, erro: null, arquivos: dados.map(enxugar) };\n      }\n      if (s === 404 || s === 204) {\n        return { ok: false, status_http: 404, erro: 'sem anexos', arquivos: [] };\n      }\n      ultimo = { ok: false, status_http: s, erro: s === 429 ? 'limite de requisições do PNCP' : `HTTP ${s}`, arquivos: [] };\n      if (s >= 400 && s < 500 && s !== 429) return ultimo;\n    } catch (e) {\n      ultimo = { ok: false, status_http: null, erro: String((e && e.message) || e).slice(0, 300), arquivos: [] };\n    }\n    if (t < ESPERAS.length) await dormir(ESPERAS[t]);\n  }\n  return ultimo;\n}\n\nconst saida = [];\nfor (let i = 0; i < lista.length; i++) {\n  if (i > 0) await dormir(500);\n  const r = await listar(lista[i]);\n  saida.push({\n    json: {\n      callback: fila.callbacks.arquivos,\n      corpo: { execucao_id: fila.execucao_id, contratacao_id: lista[i].contratacao_id, ...r },\n    },\n  });\n}\nreturn saida;\n"
+      },
+      "id": "0f0a0003-0000-4000-8000-000000000006",
+      "name": "Listar anexos no PNCP",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        280
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.callback }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 120000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 0
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.corpo) }}"
+      },
+      "id": "0f0a0003-0000-4000-8000-000000000007",
+      "name": "Registrar anexos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        260
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURAR",
+          "name": "Fornecedores · X-Webhook-Secret"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Junta os documentos escolhidos pelo Laravel (respostas de atas/arquivos) num item por documento.\n// Sem nenhum documento: sai um item marcador (pular) para a rodada ainda ser fechada.\nconst fila = $('Pedir pendentes').first().json || {};\nconst docs = [];\nconst vistos = new Set();\nfor (const item of $input.all()) {\n  const lista = (item.json && Array.isArray(item.json.documentos)) ? item.json.documentos : [];\n  for (const d of lista) {\n    const idDoc = Number(d && d.documento_id);\n    if (!idDoc || vistos.has(idDoc)) continue;\n    vistos.add(idDoc);\n    docs.push({ json: { pular: false, callback: fila.callbacks.documento, corpo: { execucao_id: fila.execucao_id, documento_id: idDoc } } });\n  }\n}\nreturn docs.length ? docs : [{ json: { pular: true } }];\n"
+      },
+      "id": "0f0a0003-0000-4000-8000-000000000008",
+      "name": "Separar documentos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "0f0a0003-0000-4000-8000-000000000909",
+              "leftValue": "={{ $json.pular }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0f0a0003-0000-4000-8000-000000000009",
+      "name": "Tem documento?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.callback }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 300000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1000
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.corpo) }}"
+      },
+      "id": "0f0a0003-0000-4000-8000-000000000010",
+      "name": "Processar documento",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        240
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURAR",
+          "name": "Fornecedores · X-Webhook-Secret"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Fecha a rodada (callback atas/final). Roda uma vez, depois de todos os documentos.\n// Documentos que falharam aqui já foram marcados com erro pelo Laravel (nova tentativa na próxima).\nconst fila = $('Pedir pendentes').first().json || {};\nif (!fila.execucao_id || !fila.callbacks) return [];\nlet falhas = 0;\nfor (const item of $input.all()) {\n  if (item.json && (item.json.error || item.json.ok === false)) falhas++;\n}\nreturn [{ json: { callback: fila.callbacks.final, corpo: { execucao_id: fila.execucao_id }, falhas } }];\n"
+      },
+      "id": "0f0a0003-0000-4000-8000-000000000011",
+      "name": "Fechar rodada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.callback }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 120000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.corpo) }}"
+      },
+      "id": "0f0a0003-0000-4000-8000-000000000012",
+      "name": "Avisar fim",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURAR",
+          "name": "Fornecedores · X-Webhook-Secret"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Falha na rodada inteira: avisa o Laravel para fechar a execução como erro.\n// As contratações da rodada voltam para a fila com uma tentativa a menos.\nconst fila = $('Pedir pendentes').first().json || {};\nconst j = $input.first().json || {};\nlet msg = 'Falha no workflow atas-pncp.';\nif (typeof j.error === 'string') msg = j.error;\nelse if (j.error && j.error.message) msg = j.error.message;\nelse if (j.message) msg = j.message;\n\nif (!fila.execucao_id || !fila.callbacks) return [];\nreturn [{ json: { callback: fila.callbacks.final, corpo: { execucao_id: fila.execucao_id, erro_rodada: String(msg).slice(0, 2000) } } }];\n"
+      },
+      "id": "0f0a0003-0000-4000-8000-000000000013",
+      "name": "Montar erro da rodada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.callback }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 120000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.corpo) }}"
+      },
+      "id": "0f0a0003-0000-4000-8000-000000000014",
+      "name": "Avisar erro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        480
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURAR",
+          "name": "Fornecedores · X-Webhook-Secret"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "content": "## Fornecedores · Atas com IA\n\n1. Em **Configuração**, troque `LARAVEL_BASE` pela URL pública do Laravel.\n2. Use a MESMA credencial *Header Auth* dos outros workflows (`X-Webhook-Secret` = `FORNECEDORES_N8N_SECRET`) no webhook e nos nós HTTP do Laravel.\n3. A URL de produção do webhook vai em `FORNECEDORES_N8N_WEBHOOK_ATAS` (botão \"Processar atas\").\n\nO n8n só lista os anexos no PNCP. Quem escolhe os documentos, baixa o PDF, chama a IA e grava é o Laravel. **O n8n não grava no MySQL** e não vê a chave da IA.",
+        "height": 320,
+        "width": 460
+      },
+      "id": "0f0a0003-0000-4000-8000-000000000015",
+      "name": "Leia-me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -180
+      ]
+    }
+  ],
+  "connections": {
+    "A cada 30 min": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Processar agora (webhook)": {
+      "main": [
+        [
+          {
+            "node": "Configuração",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração": {
+      "main": [
+        [
+          {
+            "node": "Pedir pendentes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedir pendentes": {
+      "main": [
+        [
+          {
+            "node": "Tem contratação?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tem contratação?": {
+      "main": [
+        [
+          {
+            "node": "Listar anexos no PNCP",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Listar anexos no PNCP": {
+      "main": [
+        [
+          {
+            "node": "Registrar anexos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Montar erro da rodada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar anexos": {
+      "main": [
+        [
+          {
+            "node": "Separar documentos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Separar documentos": {
+      "main": [
+        [
+          {
+            "node": "Tem documento?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tem documento?": {
+      "main": [
+        [
+          {
+            "node": "Processar documento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fechar rodada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Processar documento": {
+      "main": [
+        [
+          {
+            "node": "Fechar rodada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fechar rodada": {
+      "main": [
+        [
+          {
+            "node": "Avisar fim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar erro da rodada": {
+      "main": [
+        [
+          {
+            "node": "Avisar erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

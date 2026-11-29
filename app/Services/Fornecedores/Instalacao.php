@@ -86,6 +86,52 @@ class Instalacao
         ];
     }
 
+    // Fase 3 = 005_fase3.sql (forn_documentos + colunas de fila em forn_contratacoes + documento_id).
+    public const FASE3 = ['forn_documentos'];
+
+    public const FASE3_COLUNAS = [
+        'forn_contratacoes' => ['atas_status', 'atas_tentativas', 'atas_erro', 'atas_solicitado_em', 'atas_reservado_em', 'atas_processadas_em'],
+        'forn_participacoes' => ['documento_id'],
+    ];
+
+    public static function fase3(): bool
+    {
+        if (! array_key_exists('__fase3', self::$cache)) {
+            self::$cache['__fase3'] = self::fase2() && self::todas(self::FASE3) && empty(self::colunasFaltandoFase3());
+        }
+
+        return self::$cache['__fase3'];
+    }
+
+    /** Colunas da Fase 3 ainda ausentes, como "tabela.coluna". */
+    public static function colunasFaltandoFase3(): array
+    {
+        $faltando = [];
+        foreach (self::FASE3_COLUNAS as $tabela => $colunas) {
+            try {
+                $existentes = array_map('strtolower', Schema::getColumnListing($tabela));
+            } catch (Throwable) {
+                $existentes = [];
+            }
+            foreach (array_diff($colunas, $existentes) as $c) {
+                $faltando[] = "{$tabela}.{$c}";
+            }
+        }
+
+        return $faltando;
+    }
+
+    /** Conferência pós-SQL (para rodar no tinker depois do 005). */
+    public static function diagnosticoFase3(): array
+    {
+        return [
+            'ok' => self::fase3(),
+            'fase2' => self::fase2(),
+            'tabelas_faltando' => array_values(array_filter(self::FASE3, fn ($t) => ! self::tem($t))),
+            'colunas_faltando' => self::colunasFaltandoFase3(),
+        ];
+    }
+
     /** Limpa o cache por request (testes e comandos longos). */
     public static function limpar(): void
     {

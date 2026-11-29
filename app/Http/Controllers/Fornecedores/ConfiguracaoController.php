@@ -41,6 +41,7 @@ class ConfiguracaoController extends Controller
             'provedor' => $enriquecimento->provedor(),
             'intervalo' => $enriquecimento->intervaloMs(),
             'webhookEnriq' => (bool) config('fornecedores.cnpj.webhook'),
+            'fase3' => Instalacao::fase3(),
         ]);
     }
 
@@ -60,6 +61,8 @@ class ConfiguracaoController extends Controller
             'enriquecer_ufs.*' => [Rule::in(array_keys(ConsultaService::UFS))],
             'sede_uf' => ['required', Rule::in(array_keys(ConsultaService::UFS))],
             'sede_codigo_ibge' => ['required', 'digits:7'],
+            'atas_amostra_percentual' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'atas_confianca_minima' => ['nullable', 'integer', 'min:0', 'max:100'],
         ], [
             'sede_codigo_ibge.digits' => 'O código IBGE da sede tem 7 dígitos (Curitiba: 4106902).',
             'motivos_perda.required' => 'Informe ao menos um motivo de perda.',
@@ -85,7 +88,11 @@ class ConfiguracaoController extends Controller
             'enriquecer_ufs' => array_values($dados['enriquecer_ufs'] ?? []),
             'sede_uf' => $dados['sede_uf'],
             'sede_codigo_ibge' => $dados['sede_codigo_ibge'],
-        ], Usuario::atual()->id);
+        ] + (Instalacao::fase3() ? [
+            'atas_automatico' => $request->boolean('atas_automatico'),
+            'atas_amostra_percentual' => (int) ($dados['atas_amostra_percentual'] ?? $config->get('atas_amostra_percentual')),
+            'atas_confianca_minima' => (int) ($dados['atas_confianca_minima'] ?? $config->get('atas_confianca_minima')),
+        ] : []), Usuario::atual()->id);
 
         return back()->with('success', 'Configurações salvas. Para aplicar novos pesos ou a nova sede aos leads existentes, use "Recalcular score de todos".');
     }

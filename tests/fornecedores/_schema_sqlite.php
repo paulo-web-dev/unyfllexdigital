@@ -96,4 +96,27 @@ function forn_schema_sqlite(int $fase): void
     $s->create('forn_config', function (Blueprint $t) {
         $t->id(); $t->string('chave')->unique(); $t->json('valor')->nullable(); $t->unsignedBigInteger('atualizado_por')->nullable(); $t->timestamps();
     });
+
+    if ($fase < 3) {
+        return;
+    }
+
+    // ---- Fase 3 (005)
+    $s->create('forn_documentos', function (Blueprint $t) {
+        $t->id(); $t->unsignedBigInteger('contratacao_id'); $t->unsignedInteger('sequencial_documento'); $t->unsignedSmallInteger('tipo_documento_id')->nullable();
+        $t->string('tipo', 80)->nullable(); $t->string('titulo')->nullable(); $t->string('url_origem', 500); $t->string('caminho')->nullable();
+        $t->unsignedInteger('tamanho_bytes')->nullable(); $t->char('hash_sha256', 64)->nullable()->unique(); $t->unsignedBigInteger('duplicado_de')->nullable();
+        $t->boolean('tem_texto')->nullable(); $t->boolean('ocr_usado')->nullable(); $t->string('status_extracao')->default('aguardando');
+        $t->unsignedTinyInteger('tentativas')->default(0); $t->string('erro', 1000)->nullable(); $t->string('tipo_identificado', 40)->nullable();
+        $t->json('json_extraido')->nullable(); $t->json('alteracoes')->nullable(); $t->json('totais')->nullable(); $t->unsignedBigInteger('execucao_ia_id')->nullable();
+        $t->string('revisao_status')->default('nao_requer'); $t->string('revisao_motivo', 500)->nullable(); $t->unsignedBigInteger('revisado_por')->nullable();
+        $t->timestamp('revisado_em')->nullable(); $t->timestamp('extraido_em')->nullable(); $t->timestamps(); $t->unique(['contratacao_id', 'sequencial_documento']);
+    });
+    $s->table('forn_contratacoes', function (Blueprint $t) {
+        $t->string('atas_status')->default('pendente'); $t->unsignedTinyInteger('atas_tentativas')->default(0); $t->string('atas_erro', 500)->nullable();
+        $t->timestamp('atas_solicitado_em')->nullable(); $t->timestamp('atas_reservado_em')->nullable(); $t->timestamp('atas_processadas_em')->nullable();
+    });
+    $s->table('forn_participacoes', function (Blueprint $t) {
+        $t->unsignedBigInteger('documento_id')->nullable();
+    });
 }

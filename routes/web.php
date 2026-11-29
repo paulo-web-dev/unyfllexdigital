@@ -100,6 +100,15 @@ $fornRotas->group(function () {
             Route::get('/contratacoes', [$f.'ContratacaoController', 'index'])->name('contratacoes.index');
             Route::get('/contratacoes/{contratacao}', [$f.'ContratacaoController', 'show'])->name('contratacoes.show')->whereNumber('contratacao');
 
+            // Fase 3 — atas com IA (fila, revisão por amostra, arquivo baixado)
+            Route::post('/contratacoes/atas', [$f.'AtaController', 'solicitarFiltradas'])->name('contratacoes.atas.filtradas');
+            Route::post('/contratacoes/{contratacao}/atas', [$f.'AtaController', 'solicitar'])->name('contratacoes.atas')->whereNumber('contratacao');
+            Route::get('/atas', [$f.'AtaController', 'index'])->name('atas.index');
+            Route::get('/atas/{documento}', [$f.'AtaController', 'show'])->name('atas.show')->whereNumber('documento');
+            Route::get('/atas/{documento}/arquivo', [$f.'AtaController', 'arquivo'])->name('atas.arquivo')->whereNumber('documento');
+            Route::post('/atas/{documento}/aprovar', [$f.'AtaController', 'aprovar'])->name('atas.aprovar')->whereNumber('documento');
+            Route::post('/atas/{documento}/rejeitar', [$f.'AtaController', 'rejeitar'])->name('atas.rejeitar')->whereNumber('documento');
+
             // CRM — ações de gestão (vendedor não reatribui nem exporta)
             Route::post('/leads/massa', [$f.'LeadController', 'massa'])->name('leads.massa');
             Route::post('/leads/distribuir', [$f.'LeadController', 'distribuir'])->name('leads.distribuir');
@@ -135,7 +144,8 @@ $fornRotas->group(function () {
             Route::get('/usuarios/{usuario}/editar', [$f.'UsuarioController', 'edit'])->name('usuarios.edit')->whereNumber('usuario');
             Route::put('/usuarios/{usuario}', [$f.'UsuarioController', 'update'])->name('usuarios.update')->whereNumber('usuario');
 
-            Route::get('/integracoes', $f.'EmConstrucaoController')->defaults('modulo', 'integracoes')->name('integracoes.index');
+            Route::get('/integracoes', [$f.'IntegracaoController', 'index'])->name('integracoes.index');
+            Route::post('/integracoes/testar/{alvo}', [$f.'IntegracaoController', 'testar'])->name('integracoes.testar')->whereIn('alvo', ['claude', 'pncp']);
             Route::get('/configuracoes', [$f.'ConfiguracaoController', 'index'])->name('configuracoes.index');
             Route::put('/configuracoes', [$f.'ConfiguracaoController', 'update'])->name('configuracoes.update');
         });

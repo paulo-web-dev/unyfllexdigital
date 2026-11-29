@@ -9,6 +9,17 @@
             <h1>Contratações</h1>
             <p>Contratações públicas coletadas pelas buscas, com itens e fornecedores homologados.</p>
         </div>
+        @if ($instalado && $fase3)
+            <div class="fx-actions">
+                <form method="POST" action="{{ route('forn.contratacoes.atas.filtradas') }}">
+                    @csrf
+                    @foreach (\App\Services\Fornecedores\ConsultaService::FILTROS_CONTRATACAO as $campo)
+                        @if (request()->filled($campo))<input type="hidden" name="{{ $campo }}" value="{{ request($campo) }}">@endif
+                    @endforeach
+                    <button class="btn btn-gold" data-fx-confirm="Colocar na fila de atas as contratações deste filtro (até 200, as mais recentes; já processadas ficam de fora)? Cada documento lido custa uma chamada à IA."><i data-lucide="file-search"></i> Processar atas das filtradas</button>
+                </form>
+            </div>
+        @endif
     </div>
 
     @unless ($instalado)
@@ -54,9 +65,20 @@
                     <label class="form-label" for="ate">até</label>
                     <input type="date" id="ate" name="ate" value="{{ request('ate') }}" class="form-control">
                 </div>
+                @if ($fase3)
+                    <div>
+                        <label class="form-label" for="atas">Atas</label>
+                        <select id="atas" name="atas" class="form-select">
+                            <option value="">Todas</option>
+                            @foreach (\App\Models\Fornecedores\Contratacao::ATAS_ROTULOS as $k => $v)
+                                <option value="{{ $k }}" @selected(request('atas') === $k)>{{ $v }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
                 @if (request('busca'))<input type="hidden" name="busca" value="{{ request('busca') }}">@endif
                 <button class="btn btn-ink"><i data-lucide="search"></i> Filtrar</button>
-                @if (request()->hasAny(['q', 'orgao', 'municipio', 'uf', 'modalidade', 'de', 'ate', 'busca']))
+                @if (request()->hasAny(['q', 'orgao', 'municipio', 'uf', 'modalidade', 'de', 'ate', 'busca', 'atas']))
                     <a href="{{ route('forn.contratacoes.index') }}" class="btn btn-ghost">Limpar</a>
                 @endif
             </form>
@@ -74,7 +96,7 @@
                 <div class="table-responsive">
                     <table class="table fx-table align-middle">
                         <thead>
-                        <tr><th>Publicação</th><th>Objeto</th><th>Órgão / Cidade</th><th>Modalidade</th><th class="text-end">Estimado</th><th class="text-end">Homologado</th><th class="text-end">Fornec.</th></tr>
+                        <tr><th>Publicação</th><th>Objeto</th><th>Órgão / Cidade</th><th>Modalidade</th><th class="text-end">Estimado</th><th class="text-end">Homologado</th><th class="text-end">Fornec.</th>@if ($fase3)<th>Atas</th>@endif</tr>
                         </thead>
                         <tbody>
                         @foreach ($contratacoes as $c)
@@ -89,6 +111,7 @@
                                 <td class="text-end small text-nowrap">{{ F::moeda($c->valor_estimado) }}</td>
                                 <td class="text-end small text-nowrap fw-semibold">{{ F::moeda($c->valor_homologado) }}</td>
                                 <td class="text-end">{{ F::numero($c->participacoes_count) }}</td>
+                                @if ($fase3)<td>@include('fornecedores._partials.status-atas', ['c' => $c])</td>@endif
                             </tr>
                         @endforeach
                         </tbody>

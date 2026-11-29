@@ -10,6 +10,7 @@
         'Coleta' => [
             ['rota' => 'forn.buscas.index', 'ativo' => 'forn.buscas.*', 'icone' => 'radar', 'texto' => 'Buscas', 'papeis' => ['admin', 'gestor']],
             ['rota' => 'forn.contratacoes.index', 'ativo' => 'forn.contratacoes.*', 'icone' => 'landmark', 'texto' => 'Contratações', 'papeis' => ['admin', 'gestor']],
+            ['rota' => 'forn.atas.index', 'ativo' => 'forn.atas.*', 'icone' => 'file-search', 'texto' => 'Atas (IA)', 'papeis' => ['admin', 'gestor']],
             ['rota' => 'forn.empresas.index', 'ativo' => 'forn.empresas.*', 'icone' => 'building-2', 'texto' => 'Empresas', 'papeis' => null],
         ],
         'Comercial' => [
@@ -20,7 +21,7 @@
         ],
         'Operação' => [
             ['rota' => 'forn.execucoes.index', 'ativo' => 'forn.execucoes.*', 'icone' => 'activity', 'texto' => 'Execuções', 'papeis' => ['admin', 'gestor']],
-            ['rota' => 'forn.integracoes.index', 'ativo' => 'forn.integracoes.*', 'icone' => 'plug-zap', 'texto' => 'Integrações', 'papeis' => ['admin'], 'fase' => 3],
+            ['rota' => 'forn.integracoes.index', 'ativo' => 'forn.integracoes.*', 'icone' => 'plug-zap', 'texto' => 'Integrações', 'papeis' => ['admin']],
         ],
         'Administração' => [
             ['rota' => 'forn.usuarios.index', 'ativo' => 'forn.usuarios.*', 'icone' => 'users', 'texto' => 'Usuários', 'papeis' => ['admin']],

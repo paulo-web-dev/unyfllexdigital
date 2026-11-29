@@ -2,7 +2,7 @@
 
 > Documento de contexto do ambiente **Fornecedores Unyflex Digital**, construído dentro do monolito Unyflex Digital.
 > Complementa `PROJETO-COMPLETO.md` e `CLAUDE.md`. Em caso de conflito sobre convenções do repositório, valem esses dois.
-> Versão 2 · 27/11/2026 · Responsável: Paulo Orfanelli (Diretor de Tecnologia e Crescimento)
+> Versão 3 · 29/11/2026 · Responsável: Paulo Orfanelli (Diretor de Tecnologia e Crescimento)
 
 ---
 
@@ -154,15 +154,15 @@ Todas as tabelas: InnoDB, utf8mb4, `created_at` e `updated_at`.
 
 - **`forn_usuarios`**: `nome`, `email` (unique), `password`, `papel` (`admin|gestor|vendedor`), `telefone`, `ramal`, `meta_ligacoes_dia`, `ativo`, `remember_token`, `ultimo_login_em`.
 - **`forn_buscas`**: `usuario_id`, `fonte` (`pncp`), `uf`, `codigo_ibge`, `municipio_nome`, `data_inicial`, `data_final`, `modalidade` (null), `status`, `erro_mensagem`, `ultima_pagina_processada`, `total_paginas`, `total_contratacoes`, `total_empresas_novas`, `iniciada_em`, `concluida_em`.
-- **`forn_contratacoes`**: `numero_controle_pncp` (unique), `busca_id`, `orgao_cnpj`, `orgao_nome`, `uf`, `municipio`, `codigo_ibge`, `modalidade`, `objeto` (text), `valor_estimado`, `valor_homologado`, `data_publicacao`, `situacao`, `atas_processadas` (bool), `payload` (json, original resumido).
+- **`forn_contratacoes`**: `numero_controle_pncp` (unique), `busca_id`, `orgao_cnpj`, `orgao_nome`, `uf`, `municipio`, `codigo_ibge`, `modalidade`, `objeto` (text), `valor_estimado`, `valor_homologado`, `data_publicacao`, `situacao`, `atas_processadas` (bool), `payload` (json, original resumido). Fase 3: `atas_status` (`pendente|processando|ok|sem_ata|erro`), `atas_tentativas`, `atas_erro`, `atas_solicitado_em`, `atas_reservado_em`, `atas_processadas_em`.
 - **`forn_contratacao_itens`**: `contratacao_id`, `numero_item`, `descricao`, `material_ou_servico`, `quantidade`, `valor_unitario_estimado`, `valor_total`, `tem_resultado`, `situacao`. Unique em `contratacao_id + numero_item`.
 - **`forn_empresas`**: `cnpj` (unique, 14 dígitos), `razao_social`, `nome_fantasia`, `cnae_principal`, `porte`, `natureza_juridica`, `uf`, `municipio`, `data_abertura`, `telefone`, `email`, `is_mei`, `enriquecida_em`.
-- **`forn_participacoes`**: `empresa_id`, `contratacao_id`, `numero_item` (null), `situacao` (`vencedor|classificado|inabilitado|desclassificado|participante`), `motivo`, `ordem_classificacao`, `valor_proposta`, `valor_homologado`, `origem` (`api_pncp|ata_ia`), `revisado_por` (null). Unique em `empresa_id + contratacao_id + numero_item`.
+- **`forn_participacoes`**: `empresa_id`, `contratacao_id`, `numero_item` (null), `situacao` (`vencedor|classificado|inabilitado|desclassificado|participante`), `motivo`, `ordem_classificacao`, `valor_proposta`, `valor_homologado`, `origem` (`api_pncp|ata_ia`), `documento_id` (Fase 3, null), `revisado_por` (null). Unique em `empresa_id + contratacao_id + numero_item`.
 - **`forn_leads`**: `empresa_id` (unique), `etapa` (`novo|em_rota|contatado|interessado|proposta|matriculado|perdido|opt_out`), `score`, `motivo_score`, `responsavel_id` (vendedor), `proxima_acao_em`, `motivo_perda`, `valor_potencial`.
 - **`forn_lead_atividades`**: `lead_id`, `usuario_id`, `tipo` (`ligacao|whatsapp|email|nota|mudanca_etapa|tarefa`), `resultado` (`atendeu|nao_atendeu|caixa_postal|numero_invalido|retornar|sem_interesse|interessado`), `descricao`, `agendado_para`, `concluido_em`.
 - **`forn_rotas`**: `vendedor_id`, `data`, `status` (`aberta|concluida`), `meta_ligacoes`.
 - **`forn_rota_itens`**: `rota_id`, `lead_id`, `ordem`, `status` (`pendente|feito|pulado`), `atividade_id` (null).
-- **`forn_documentos`** (Fase 3): `contratacao_id`, `tipo`, `url_origem`, `caminho`, `hash_sha256` (unique), `tem_texto`, `ocr_usado`, `status_extracao`, `json_extraido`.
+- **`forn_documentos`** (Fase 3): `contratacao_id` + `sequencial_documento` (unique), `tipo_documento_id`, `tipo`, `titulo`, `url_origem`, `caminho`, `tamanho_bytes`, `hash_sha256` (unique), `duplicado_de`, `tem_texto`, `ocr_usado`, `status_extracao` (`aguardando|extraido|sem_participantes|ignorado|duplicado|erro`), `tentativas`, `erro`, `tipo_identificado`, `json_extraido`, `alteracoes` (o que a extração mudou, para desfazer), `totais`, `execucao_ia_id`, `revisao_status` (`nao_requer|pendente|aprovado|rejeitado`), `revisao_motivo`, `revisado_por`, `revisado_em`, `extraido_em`.
 - **`forn_execucoes`**: `tipo` (`n8n|ia|pncp|import`), `referencia_tipo` + `referencia_id` (ex.: busca 12), `workflow`, `status` (`rodando|sucesso|erro`), `iniciada_em`, `finalizada_em`, `duracao_ms`, `modelo_ia`, `tokens_entrada`, `tokens_saida`, `custo_estimado`, `resumo`, `erro`.
 
 ---
@@ -182,7 +182,7 @@ Todas as tabelas: InnoDB, utf8mb4, `created_at` e `updated_at`.
 O projeto não tem filas hoje. Por isso:
 
 - **Fases 1 e 2:** o trabalho pesado fica no n8n, e o Laravel só recebe callbacks. Nenhuma fila é necessária.
-- **Fase 3 (atas):** decidir entre (a) `QUEUE_CONNECTION=database` com worker no container, que exige ajuste de infra, ou (b) n8n orquestrando o processamento das atas e chamando o Laravel. **Decisão pendente.**
+- **Fase 3 (atas):** **decidido em 29/11/2026: o n8n orquestra** (opção b), sem fila no Laravel. Ver §12.
 
 ---
 
@@ -203,3 +203,33 @@ O projeto não tem filas hoje. Por isso:
 | **2 — CRM** | Leads, kanban, ficha com timeline, atividades, rotas de ligação por vendedor, agenda, metas, score inicial, importação da Receita |
 | **3 — Atas com IA** | Documentos, extração (texto/OCR), ClaudeService, validação de CNPJ, revisão por amostra |
 | **4 — Inteligência** | Score refinado, relatórios, resumo do lead por IA, exportações |
+
+---
+
+## 12. Atas com IA (Fase 3)
+
+| # | Etapa | Onde |
+|---|---|---|
+| 1 | Admin/gestor clica **Processar atas** (na contratação ou nas filtradas, até 200) → `atas_status = pendente`, `atas_solicitado_em` | Laravel |
+| 2 | A cada 30 min (ou pelo webhook do botão): `GET /api/n8n/fornecedores/atas/pendentes` reserva até 5 contratações e abre `forn_execucoes` tipo `atas` | n8n → Laravel |
+| 3 | Para cada contratação, lista os anexos: `GET https://pncp.gov.br/api/pncp/v1/orgaos/{cnpj}/compras/{ano}/{seq}/arquivos` | n8n → PNCP |
+| 4 | `POST atas/arquivos`: o Laravel escolhe até 3 candidatos **pelo título** (ata, sessão, julgamento, homologação, habilitação… fora edital, TR, ARP, formulários, .docx) e cria `forn_documentos` | n8n → Laravel |
+| 5 | `POST atas/documento` (um por vez, até 5 min): o Laravel baixa o PDF **só de `pncp.gov.br`** (https, sem redirecionamento, até 20 MB), confere que é PDF pelos bytes, deduplica por SHA-256, guarda em `storage/app/fornecedores/atas/` e manda à IA | n8n → Laravel → Claude |
+| 6 | Grava as participações (`origem = ata_ia`, `documento_id`), recalcula o score dos leads afetados e decide a revisão | Laravel |
+| 7 | `POST atas/final` fecha a execução; contratação que ficou no meio volta com erro (até 3 tentativas) | n8n → Laravel |
+
+Confirmado na API real (29/11/2026): a lista de anexos traz `sequencialDocumento`, `titulo`, `tipoDocumentoId/Nome`, `url` e `statusAtivo`; o download (`/pncp-api/v1/.../arquivos/{n}`) responde 200 direto, `application/octet-stream`. Atas de sessão raramente estão no PNCP; o mais comum é o **Termo de Homologação** (tipo 16, "Outros Documentos"). Espere boa parte das contratações como "Sem ata no PNCP".
+
+**Por que o Laravel baixa o PDF (e não o n8n):** evita mandar arquivos de até 20 MB em base64 pelo callback (limite de `post_max_size`) e mantém a chave da IA só no Laravel.
+
+**IA** (`ClaudeService`, Messages API via `Http`, `anthropic-version: 2026-10-21`): PDF em base64 como bloco `document` (a IA lê texto e páginas escaneadas, sem OCR à parte) + contexto (itens e fornecedores que a API já trouxe); saída estruturada (`output_config.format` = JSON Schema de `ExtracaoAta`); `effort` configurável (padrão `medium`); fallback em recusa (`fallbacks: "default"` + beta `server-side-fallback-2026-07-01`) **desligado por padrão** (`FORNECEDORES_ANTHROPIC_FALLBACKS=false`): o parâmetro existe, mas a documentação não lista explicitamente o Sonnet 5.5 como suportado. Preço do Sonnet 5.5 conferido em platform.claude.com/docs/en/about-claude/pricing (29/11/2026): US$ 2 entrada / US$ 10 saída por milhão de tokens. Toda chamada vira `forn_execucoes` tipo `ia` com tokens e custo.
+
+**Regras de gravação:**
+- CPF / pessoa física: descartada e **não guardada** nem no `json_extraido` (LGPD). CNPJ com DV inválido: descartado e manda para revisão. Sem CNPJ: só aproveita se casar pelo nome com fornecedor que a API já trouxe.
+- Linha revisada por humano nunca muda. Linha da API só muda para `inabilitado`/`desclassificado` (informação que a API não tem) ou para completar `valor_proposta`. Linha de ata anterior é atualizada.
+- Item que não existe na contratação vira `numero_item = 0` (geral). Linha "geral" de quem a API já tem por item só entra se for perda.
+- **Revisão** (tela Atas): vão sempre CNPJ inválido, confiança abaixo do mínimo e ata × API em conflito (vencedor × perda); além disso, uma amostra aleatória (padrão 10%). **Aprovar** marca as linhas como revisadas. **Rejeitar** desfaz o que o documento gravou (só onde a linha ainda está como ele deixou).
+
+**Custo:** com `atas_automatico = false` (padrão) só entra na fila o que for pedido no botão. Ligado em Configurações, entram todas as contratações com resultado.
+
+Envs: `FORNECEDORES_N8N_WEBHOOK_ATAS`, `FORNECEDORES_ATAS_LOTE`, `FORNECEDORES_ATAS_MAX_DOCUMENTOS`, `FORNECEDORES_ATAS_MAX_BYTES`, `FORNECEDORES_ANTHROPIC_*` (chave, modelo, timeout, max_tokens, effort, fallbacks, preços). SQL: `database/fornecedores/005_fase3.sql`.

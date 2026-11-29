@@ -92,4 +92,11 @@ Route::prefix('n8n/fornecedores')->name('api.forn.')
     $e = \App\Http\Controllers\Fornecedores\Api\CallbackEnriquecimentoController::class;
     Route::get('/enriquecimento/pendentes', [$e, 'pendentes'])->name('enriquecimento.pendentes');
     Route::post('/enriquecimento/resultado', [$e, 'resultado'])->name('enriquecimento.resultado');
+
+    // Fase 3 — workflow atas-pncp
+    $a = \App\Http\Controllers\Fornecedores\Api\CallbackAtasController::class;
+    Route::get('/atas/pendentes', [$a, 'pendentes'])->name('atas.pendentes');
+    Route::post('/atas/arquivos', [$a, 'arquivos'])->name('atas.arquivos');
+    Route::post('/atas/documento', [$a, 'documento'])->name('atas.documento');
+    Route::post('/atas/final', [$a, 'final'])->name('atas.final');
 });
