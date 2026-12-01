@@ -39,8 +39,30 @@
                     <button class="btn btn-gold"><i data-lucide="rotate-ccw"></i> Reabrir lead</button>
                 </form>
             @endif
+            @if ($usuario->isAdmin())
+                <a href="#excluir-lead" class="btn btn-outline-danger" data-fx-excluir-lead onclick="document.getElementById('excluir-lead').open = true"><i data-lucide="trash-2"></i> Excluir lead</a>
+            @endif
         </div>
     </div>
+
+    @if ($usuario->isAdmin())
+        <details id="excluir-lead" class="fx-card mb-3" style="border-color:var(--forn-danger)" @if (str_contains((string) session('error'), 'digite exatamente')) open @endif>
+            <summary class="fx-card__head" style="cursor:pointer;list-style:none"><h2 style="color:var(--forn-danger)"><i data-lucide="trash-2" style="width:18px;height:18px"></i> Excluir lead</h2><small>só administrador · não tem desfazer</small></summary>
+            <div class="fx-card__body">
+                <p class="small mb-2">Apaga o lead, a timeline ({{ $timeline->count() }} atividade(s)), as etiquetas e os itens de rota. As pré-inscrições da LP continuam guardadas, sem vínculo com lead.
+                    @if ($empresa && $empresa->razao_social_provisoria) A empresa criada pela LP também sai, se não tiver participações nem outro lead.@endif
+                    Um snapshot completo fica em Execuções.</p>
+                <form method="POST" action="{{ route('forn.leads.excluir', $lead) }}" class="d-flex gap-2 flex-wrap align-items-end">
+                    @csrf @method('DELETE')
+                    <div>
+                        <label class="form-label small" for="excluir-confirmacao">Para confirmar, digite o nome do lead: <strong>{{ $lead->nome_exibido }}</strong></label>
+                        <input id="excluir-confirmacao" name="confirmacao" class="form-control form-control-sm" autocomplete="off" required style="min-width:280px">
+                    </div>
+                    <button class="btn btn-sm btn-danger"><i data-lucide="trash-2"></i> Excluir definitivamente</button>
+                </form>
+            </div>
+        </details>
+    @endif
 
     @if ($lead->etapa === 'opt_out')
         <div class="fx-alert fx-alert--warning"><i data-lucide="ban"></i><div><strong>Opt-out.</strong> Esta empresa pediu para não ser contatada. Nenhum contato pode ser registrado; só um administrador pode tirar o lead desta etapa.</div></div>

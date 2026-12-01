@@ -354,6 +354,20 @@ class LeadController extends Controller
         return redirect()->route('forn.leads.show', $destino)->with('success', 'Leads mesclados. O histórico da mesclagem (#'.$ex->id.') está no fim da ficha.');
     }
 
+    /** DELETE /leads/{lead} — só admin (rota + serviço); confirma digitando o nome do lead. */
+    public function excluir(Request $request, Lead $lead, \App\Services\Fornecedores\LeadExclusaoService $exclusao)
+    {
+        $nome = $lead->nome_exibido;
+        try {
+            $ex = $exclusao->excluir($lead, Usuario::atual(), $request->input('confirmacao'));
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('forn.leads.index')
+            ->with('success', "Lead \"{$nome}\" excluído. O snapshot ficou guardado em Execuções (#{$ex->id}).");
+    }
+
     /** GET /leads/exportar — CSV do filtro atual (gestor/admin). */
     public function exportar(Request $request, ExportacaoService $export)
     {

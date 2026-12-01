@@ -157,6 +157,8 @@ $fornRotas->group(function () {
 
             Route::get('/integracoes', [$f.'IntegracaoController', 'index'])->name('integracoes.index');
             Route::post('/integracoes/testar/{alvo}', [$f.'IntegracaoController', 'testar'])->name('integracoes.testar')->whereIn('alvo', ['claude', 'pncp']);
+            // Excluir lead (só admin; confirmação digitando o nome; snapshot em forn_execucoes)
+            Route::delete('/leads/{lead}', [$f.'LeadController', 'excluir'])->name('leads.excluir')->whereNumber('lead');
             Route::get('/configuracoes', [$f.'ConfiguracaoController', 'index'])->name('configuracoes.index');
             Route::put('/configuracoes', [$f.'ConfiguracaoController', 'update'])->name('configuracoes.update');
         });

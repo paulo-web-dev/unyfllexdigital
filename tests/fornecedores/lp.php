@@ -602,6 +602,80 @@ $cfg->limpar();
 ok($cfg->pesos()['origem_lp'] === 55 && $cfg->get('sede_municipio_nome') === 'Curitiba', 'peso origem_lp salvo (55)');
 ok($sc->calcular(new Lead(['origem' => 'lp', 'lp_inscrito_em' => now()]), [])[0] === 55, 'score usa o peso configurado');
 
+// ======================================================================== T40 excluir lead
+secao('T40 · excluir lead (só admin, confirmação pelo nome, snapshot)');
+config(['lp_sejafornecedor.responsavel_email' => 'frederico@t.local']);
+$cnpjEx = cnpjValido(34000001);
+inscrever(['nome' => 'Ester Exclui', 'whatsapp' => '41956781234', 'email' => 'ester@exclui.com.br', 'empresa' => 'Exclui Comércio Ltda', 'cnpj' => $cnpjEx, 'utm_campaign' => 'manual']);
+$ins = LpInscricao::latest('id')->first();
+$alvo = Lead::find($ins->lead_id);
+$empEx = Empresa::where('cnpj', $cnpjEx)->first();
+LeadAtividade::create(['lead_id' => $alvo->id, 'usuario_id' => $fred->id, 'tipo' => 'ligacao', 'resultado' => 'nao_atendeu', 'descricao' => 'Caixa cheia', 'concluido_em' => now()]);
+$rotaEx = Rota::where('vendedor_id', $fred->id)->whereDate('data', Tempo::hoje())->first();
+RotaItem::where('rota_id', $rotaEx->id)->where('status', 'pendente')->update(['status' => 'feito']);
+$rotaEx->forceFill(['status' => 'aberta'])->save();
+$itEx = RotaItem::firstOrCreate(['rota_id' => $rotaEx->id, 'lead_id' => $alvo->id], ['ordem' => 1, 'status' => 'pendente', 'motivo_inclusao' => 'lp']);
+$atvIds = LeadAtividade::where('lead_id', $alvo->id)->orderBy('id')->pluck('id')->all();
+ok($alvo && $empEx->razao_social_provisoria && count($atvIds) >= 3 && $alvo->temEtiqueta('LP'), 'cenário: lead da LP com empresa provisória, atividades, etiqueta e item de rota');
+foreach (['gestor' => $gestor, 'frederico (dono)' => $fred] as $rot => $u) {
+    como($u);
+    $h = req('GET', "/fornecedores/leads/{$alvo->id}")->getContent();
+    $r = req('DELETE', "/fornecedores/leads/{$alvo->id}", ['confirmacao' => 'Exclui Comércio Ltda']);
+    ok(! str_contains($h, 'data-fx-excluir-lead') && in_array($r->getStatusCode(), [403, 404], true) && Lead::find($alvo->id), "{$rot}: sem botão e DELETE recusado ({$r->getStatusCode()})");
+}
+como($admin);
+$h = req('GET', "/fornecedores/leads/{$alvo->id}")->getContent();
+ok(str_contains($h, 'data-fx-excluir-lead') && str_contains($h, 'name="confirmacao"') && str_contains($h, 'digite o nome do lead: <strong>Exclui Comércio Ltda</strong>'), 'admin: botão e confirmação pedindo o nome do lead');
+$r = req('DELETE', "/fornecedores/leads/{$alvo->id}", ['confirmacao' => 'Exclui Comercio']);
+ok($r->getStatusCode() === 302 && str_contains((string) session('error'), 'digite exatamente') && Lead::find($alvo->id), 'nome errado: nada apagado');
+$r = req('DELETE', "/fornecedores/leads/{$alvo->id}", []);
+ok(Lead::find($alvo->id) !== null, 'sem confirmação: nada apagado');
+$exAntes = Execucao::where('workflow', 'excluir-lead')->count();
+$r = req('DELETE', "/fornecedores/leads/{$alvo->id}", ['confirmacao' => '  exclui  COMERCIO ltda ']); erro500($r);
+ok($r->getStatusCode() === 302 && $r->headers->get('Location') === route('forn.leads.index') && str_contains((string) session('success'), 'excluído') && Lead::find($alvo->id) === null, 'nome confere (sem diferenciar maiúsculas/acentos/espaços): lead excluído');
+ok(LeadAtividade::whereIn('id', $atvIds)->count() === 0 && LeadEtiqueta::where('lead_id', $alvo->id)->count() === 0 && ! RotaItem::where('lead_id', $alvo->id)->exists(), 'atividades, etiquetas e itens de rota apagados');
+$ins->refresh();
+ok($ins->exists && $ins->lead_id === null && $ins->empresa_id === null && $ins->nome === 'Ester Exclui', 'pré-inscrição da LP mantida, sem vínculo');
+ok(Empresa::where('cnpj', $cnpjEx)->doesntExist(), 'empresa provisória criada pela LP, sem participações nem outro lead: apagada');
+ok($rotaEx->fresh()->status === 'concluida', 'rota liberada que ficou sem pendentes é concluída');
+$ex = Execucao::where('tipo', 'crm')->where('workflow', 'excluir-lead')->latest('id')->first();
+$s = $ex ? $ex->resumoArray() : [];
+ok(Execucao::where('workflow', 'excluir-lead')->count() === $exAntes + 1 && $ex->status === 'sucesso' && ($s['por'] ?? null) === 'Ana Admin' && ($s['acao'] ?? null) === 'excluir', 'snapshot em forn_execucoes (tipo crm), com quem excluiu');
+ok(($s['origem']['lead']['id'] ?? null) == $alvo->id && ($s['origem']['nome_exibido'] ?? null) === 'Exclui Comércio Ltda' && ($s['origem']['etiquetas'] ?? null) === ['LP']
+    && ($s['origem']['contatos']['whatsapp'] ?? null) === '41956781234' && ($s['origem']['atividades_movidas'] ?? null) === $atvIds
+    && collect($s['origem']['atividades'] ?? [])->contains(fn ($a) => $a['descricao'] === 'Caixa cheia') && ($s['origem']['inscricoes_lp'] ?? null) === [$ins->id]
+    && ($s['origem']['empresa']['apagada'] ?? null) === true && count($s['origem']['rota_itens'] ?? []) === 1, 'snapshot completo: lead, etiquetas, contatos, atividades (conteúdo), rota, inscrições e empresa');
+ok($ex->referenciaUrl() === null, 'execução não aponta para a ficha que não existe mais');
+// empresa que NÃO pode sair junto
+$cProv = App\Models\Fornecedores\Contratacao::create(['numero_controle_pncp' => 'C-LP-EX', 'uf' => 'PR', 'objeto' => 'x']);
+$empPart = Empresa::create(['cnpj' => cnpjValido(34000002), 'razao_social' => 'Com Participacao', 'razao_social_provisoria' => true, 'is_mei' => false]);
+App\Models\Fornecedores\Participacao::create(['empresa_id' => $empPart->id, 'contratacao_id' => $cProv->id, 'numero_item' => 1, 'situacao' => 'vencedor', 'origem' => 'api_pncp']);
+$lPart = Lead::create(['empresa_id' => $empPart->id, 'origem' => 'lp', 'etapa' => 'novo']);
+req('DELETE', "/fornecedores/leads/{$lPart->id}", ['confirmacao' => 'Com Participacao']);
+ok(Lead::find($lPart->id) === null && Empresa::find($empPart->id) !== null, 'empresa provisória com participação: lead sai, empresa fica');
+$l6->refresh();
+req('DELETE', "/fornecedores/leads/{$l6->id}", ['confirmacao' => $l6->nome_exibido]);
+ok(Lead::find($l6->id) === null && Empresa::find($e6->id) !== null, 'empresa do PNCP (não provisória): lead sai, empresa fica');
+$snap6 = Execucao::where('workflow', 'excluir-lead')->latest('id')->first()->resumoArray();
+ok(($snap6['origem']['empresa']['apagada'] ?? null) === false && ($snap6['origem']['etiquetas'] ?? null) === [], 'snapshot registra que a empresa foi mantida');
+
+// ======================================================================== T41 UTM inteira (caso do lead 995: "manual" virou "manua")
+secao('T41 · utm_campaign gravada inteira, inclusive depois de erro de validação');
+$urlUtm = route('lp.sejafornecedor.index').'?utm_source=teste&utm_campaign=manual';
+$r = req('POST', '/sejafornecedor', ['nome' => 'Utm Teste', 'whatsapp' => '419', 'email' => 'utm@t.com.br', 'empresa' => 'Utm Ltda', 'cidade' => 'Curitiba', 'plano' => 'individual', 'utm_source' => 'teste', 'utm_campaign' => 'manual'], '10.7.7.7', [], ['HTTP_REFERER' => $urlUtm]);
+ok($r->headers->get('Location') === $urlUtm.'#inscricao', 'erro de validação volta para a URL com as UTMs completas');
+$h = req('GET', '/sejafornecedor?utm_source=teste&utm_campaign=manual', [], '10.7.7.7', cookiesDe($r))->getContent();
+ok(str_contains($h, 'name="utm_campaign" value="manual"'), 'formulário reapresentado com utm_campaign="manual"');
+inscrever(['nome' => 'Utm Teste', 'whatsapp' => '41977001100', 'email' => 'utm@t.com.br', 'empresa' => 'Utm Ltda', 'utm_source' => 'teste', 'utm_campaign' => 'manual'], '10.7.7.8');
+$iu = LpInscricao::latest('id')->first();
+ok($iu->utm_campaign === 'manual' && $iu->utm_source === 'teste', 'gravado "manual" inteiro');
+$longa = str_repeat('c', 255);
+inscrever(['nome' => 'Utm Longa', 'whatsapp' => '41977001101', 'email' => 'utm2@t.com.br', 'utm_campaign' => $longa]);
+ok(LpInscricao::latest('id')->first()->utm_campaign === $longa, 'utm_campaign de 255 caracteres gravada inteira');
+como($admin);
+$h = req('GET', '/fornecedores/leads/'.$iu->lead_id)->getContent();
+ok(str_contains($h, 'campaign: manual<'), 'selo da ficha mostra "campaign: manual"');
+
 // ======================================================================== serviço: responsável() e situacaoResponsavel()
 secao('Responsável da LP');
 config(['lp_sejafornecedor.responsavel_email' => '']);
