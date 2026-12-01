@@ -404,9 +404,13 @@
           document.dispatchEvent(new CustomEvent('cart:updated', { detail: { cart } }));
         }
       
+        // Campanha de preço único (config/promocao.php): vale para todo item,
+        // inclusive os gravados no carrinho antes da campanha.
+        const PRECO_CAMPANHA = {{ \App\Models\Classes::campanhaAtiva() ? (float) config('promocao.preco') : 0 }};
+
         // Preço seguro de um item (fallback 0 deixa dado ruim VISÍVEL, em vez de virar 998)
         function itemPrice(item) {
-          return Number(item && item.price) || 0;
+          return PRECO_CAMPANHA || Number(item && item.price) || 0;
         }
       
         function addItem(item) {

@@ -12,8 +12,8 @@
   $thumb = 'https://unyflex.com.br/storage/cursos/banner/' . $curso->photo;
 
   // ===== Valores: tudo derivado do campo "valor" do curso =====
-  $preco        = (float) ($curso->valor ?? 0);    // preço à vista
-  $parcelas     = 10;                              // nº máximo de parcelas (ajuste aqui)
+  $preco        = $curso->preco_venda;             // preço à vista (campanha ou classes.valor)
+  $parcelas     = config('promocao.parcelas');     // nº máximo de parcelas
   $valorParcela = $parcelas > 0 ? $preco / $parcelas : $preco;
   $precoDe      = $curso->valor_de ?? null;        // preço "cheio" opcional (riscado); aparece só se existir e for maior
   $fmt          = fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
@@ -425,7 +425,7 @@
           <button class="btn-ux btn-ux-primary btn-ux-lg btn-add-to-cart" style="width:100%;justify-content:center;margin-bottom:12px;"
                   data-course-id="{{ $curso->id }}"
                   data-course-title="{{ $curso->title }}"
-                  data-course-price="{{ $curso->valor }}"
+                  data-course-price="{{ $preco }}"
                   data-course-thumb="{{ $thumb }}"
                   data-course-slug="{{ $curso->slug }}">
             <i data-lucide="zap" style="width:17px;height:17px;fill:currentColor;stroke:none;"></i>

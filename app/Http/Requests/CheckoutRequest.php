@@ -29,6 +29,8 @@ class CheckoutRequest extends FormRequest
             'whatsapp'         => ['nullable', 'string', 'max:20'],
             'orgao'            => ['nullable', 'string', 'max:255'],
             'classes_id'       => ['required', 'integer', 'exists:classes,id'],
+            'classes_ids'      => ['nullable', 'array', 'max:50'],
+            'classes_ids.*'    => ['integer', 'distinct'],
             'metodo_pagamento' => ['required', 'in:CREDIT_CARD,PIX,BOLETO'],
             'valor'            => ['required', 'numeric', 'min:0'],
             'desconto'         => ['nullable', 'numeric', 'min:0'],

@@ -467,14 +467,14 @@ function fmt(val) {
 }
 
 // ── Fonte de verdade do preço ───────────────────────────────────────────────
-// PRIORIDADE: item.price (já vem correto do carrinho/UnyCart) -> meta.valor
-// (catalogo) -> 0 (fallback visivel, nunca mais 998 escondido).
-// Assim o checkout NAO depende do curso estar no CATALOG (filtro status='able').
+// PRIORIDADE: meta.valor (catálogo, calculado no servidor — inclui a campanha)
+// -> item.price (preço gravado no carrinho, pode estar desatualizado) -> 0.
+// O servidor recalcula o total e recusa o pedido se divergir.
 function getItensCarrinho() {
   const cart = window.UnyCart ? UnyCart.getCart() : [];
   return cart.map(item => {
     const meta  = CATALOG.find(m => m.id == item.id) ?? {};
-    const valor = parseFloat(item.price ?? meta.valor ?? 0) || 0;
+    const valor = parseFloat(meta.valor ?? item.price ?? 0) || 0;
     return {
       ...item,
       valor,
@@ -704,6 +704,7 @@ async function finalizarPedido() {
     whatsapp:         document.getElementById('inputWhats')?.value.trim() ?? '',
     orgao:            document.getElementById('inputOrgao')?.value.trim() ?? '',
     classes_id:       classesId,
+    classes_ids:      itens.map(i => i.id),                  // todas as minisséries do carrinho
     metodo_pagamento: metodoPagamento,
     valor,
     desconto:         0,

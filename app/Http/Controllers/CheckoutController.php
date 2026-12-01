@@ -33,7 +33,7 @@ class CheckoutController extends Controller
                 'id'    => $c->id,
                 'title' => $c->title,
                 'thumb' => $c->photo ? "https://unyflex.com.br/storage/cursos/banner/{$c->photo}" : null,
-                'valor' => (float) ($c->valor ?? 998),
+                'valor' => $c->preco_venda,
             ]);
 
         return view('pages.checkout', compact('minisseries'));
@@ -87,18 +87,24 @@ class CheckoutController extends Controller
             $data   = $this->asaas->getPaymentStatus($paymentId);
             $status = $data['status'] ?? 'UNKNOWN';
 
-            // Se confirmado, atualiza matrícula automaticamente
+            // Se confirmado, atualiza as matrículas do pagamento (uma por minissérie)
+            $enrollment = null;
             if (in_array($status, ['CONFIRMED', 'RECEIVED'])) {
-                $enrollment = Enrollment::where('transaction_code', $paymentId)->first();
-                if ($enrollment && $enrollment->status !== 'checked') {
-                    $enrollment->status = 'checked';
-                    $enrollment->save();
+                $matriculas = Enrollment::where('transaction_code', $paymentId)->get();
+                $enrollment = $matriculas->first();
 
-                    $student = Student::find($enrollment->student_id);
-                    event(new PagamentoAprovado($enrollment, $student, $data));
+                foreach ($matriculas as $matricula) {
+                    if ($matricula->status === 'checked') {
+                        continue;
+                    }
+                    $matricula->status = 'checked';
+                    $matricula->save();
+
+                    $student = Student::find($matricula->student_id);
+                    event(new PagamentoAprovado($matricula, $student, $data));
 
                     Log::info('[Checkout] Matrícula confirmada via polling', [
-                        'enrollment_id' => $enrollment->id,
+                        'enrollment_id' => $matricula->id,
                         'payment_id'    => $paymentId,
                     ]);
                 }

@@ -19,7 +19,7 @@
       <div class="col-lg-auto text-lg-end mt-3 mt-lg-0">
         <a href="{{ route('checkout') }}" class="btn-ux btn-ux-primary btn-ux-lg">
           <i data-lucide="zap" style="width:16px;height:16px;fill:currentColor;stroke:none;"></i>
-          Explorar Minisséries — R$ 899
+          Explorar Minisséries — R$ {{ number_format(\App\Models\Classes::precoCatalogo(), 0, ',', '.') }}
         </a>
       </div>
     </div>
@@ -35,10 +35,12 @@
             <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:currentColor;"><polygon points="6 4 20 12 6 20 6 4"/></svg>
             Começar agora
           </a>
+          @php $spot = $classes->firstWhere('slug', 'Assessoria-de-Imprensa-Com-Midias-Sociais-Janeiro-express'); @endphp
+          @if($spot)
           <button class="btn-ux btn-ux-ghost btn-add-to-cart"
-                  data-course-id="spotlight"
+                  data-course-id="{{ $spot->id }}"
                   data-course-title="Assessoria de Imprensa Com Mídias Sociais"
-                  data-course-price="899"
+                  data-course-price="{{ $spot->preco_venda }}"
                   data-course-thumb="{{ asset('img/logo-unyflex.png') }}"
                   data-course-slug="Assessoria-de-Imprensa-Com-Midias-Sociais-Janeiro-express">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -47,6 +49,7 @@
             </svg>
             <span class="btn-cart-label">Adicionar ao Carrinho</span>
           </button>
+          @endif
         </div>
       </div>
       <div style="display:flex;align-items:center;justify-content:center;">
@@ -127,7 +130,7 @@
                   style="flex:1;justify-content:center;"
                   data-course-id="{{ $curso->id }}"
                   data-course-title="{{ $curso->title }}"
-                  data-course-price="{{ $curso->valor ?? 899 }}"
+                  data-course-price="{{ $curso->preco_venda }}"
                   data-course-thumb="https://unyflex.com.br/storage/cursos/banner/{{ $curso->photo }}"
                   data-course-slug="{{ $curso->slug }}"
                   aria-label="Adicionar {{ $curso->title }} ao carrinho">

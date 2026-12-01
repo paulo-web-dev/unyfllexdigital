@@ -29,13 +29,31 @@ class CheckoutDTO
         public readonly ?string $cardHolderBairro = null,
         public readonly ?string $cardHolderCidade = null,
         public readonly ?string $cardHolderUf     = null,
+        // Todas as minisséries do carrinho (classesId = a primeira)
+        public readonly array   $classesIds       = [],
     ) {}
+
+    /** Cópia com os valores recalculados no servidor. */
+    public function comValores(float $valor, float $desconto, float $valorFinal): self
+    {
+        $args = get_object_vars($this);
+        $args['valor']      = $valor;
+        $args['desconto']   = $desconto;
+        $args['valorFinal'] = $valorFinal;
+
+        return new self(...$args);
+    }
 
     public static function fromArray(array $data): self
     {
         $valor      = (float) ($data['valor']       ?? 0);
         $desconto   = (float) ($data['desconto']    ?? 0);
         $valorFinal = (float) ($data['valor_final'] ?? max(0, $valor - $desconto));
+
+        $classesIds = array_values(array_unique(array_map('intval', $data['classes_ids'] ?? [])));
+        if (!$classesIds) {
+            $classesIds = [(int) $data['classes_id']];
+        }
 
         $cardNumber = isset($data['card_number']) ? preg_replace('/\D/', '', $data['card_number']) : null;
         $cardExpiry = $data['card_expiry'] ?? null;
@@ -49,7 +67,7 @@ class CheckoutDTO
             cpf:               preg_replace('/\D/', '', $data['cpf']),
             whatsapp:          preg_replace('/\D/', '', $data['whatsapp'] ?? ''),
             orgao:             trim($data['orgao'] ?? ''),
-            classesId:         (int) $data['classes_id'],
+            classesId:         $classesIds[0],
             metodoPagamento:   strtoupper($data['metodo_pagamento']),
             valor:             $valor,
             desconto:          $desconto,
@@ -66,6 +84,7 @@ class CheckoutDTO
             cardHolderBairro:  $data['card_bairro']         ?? null,
             cardHolderCidade:  $data['card_cidade']         ?? null,
             cardHolderUf:      $data['card_uf']             ?? null,
+            classesIds:        $classesIds,
         );
     }
 }

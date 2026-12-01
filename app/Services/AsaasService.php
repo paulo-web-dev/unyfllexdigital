@@ -28,6 +28,15 @@ class AsaasService
         ])->timeout(30);
     }
 
+    private function descricao(CheckoutDTO $dto): string
+    {
+        $ids = $dto->classesIds ?: [$dto->classesId];
+
+        return count($ids) === 1
+            ? "Unyflex Digital — Minissérie #{$ids[0]}"
+            : 'Unyflex Digital — ' . count($ids) . ' minisséries #' . implode(', #', $ids);
+    }
+
     // ══════════════════════════════════════════════════════════════════════
     // CUSTOMERS
     // ══════════════════════════════════════════════════════════════════════
@@ -88,7 +97,7 @@ class AsaasService
             'billingType'       => 'PIX',
             'value'             => $dto->valorFinal,
             'dueDate'           => now()->addDays(1)->format('Y-m-d'),
-            'description'       => "Unyflex Digital — Minissérie #{$dto->classesId}",
+            'description'       => $this->descricao($dto),
             'externalReference' => $externalRef,
         ]);
 
@@ -153,7 +162,7 @@ class AsaasService
             'billingType'       => 'BOLETO',
             'value'             => $dto->valorFinal,
             'dueDate'           => now()->addDays(3)->format('Y-m-d'),
-            'description'       => "Unyflex Digital — Minissérie #{$dto->classesId}",
+            'description'       => $this->descricao($dto),
             'externalReference' => $externalRef,
         ];
 
@@ -263,7 +272,7 @@ class AsaasService
             'billingType'       => 'CREDIT_CARD',
             'value'             => $dto->valorFinal,
             'dueDate'           => now()->format('Y-m-d'),
-            'description'       => "Unyflex Digital — Minissérie #{$dto->classesId}",
+            'description'       => $this->descricao($dto),
             'externalReference' => $externalRef,
             'installmentCount'  => $dto->parcelas > 1 ? $dto->parcelas : null,
             'installmentValue'  => $dto->parcelas > 1 ? round($dto->valorFinal / $dto->parcelas, 2) : null,

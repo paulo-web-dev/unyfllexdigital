@@ -114,7 +114,7 @@
           <h2 class="section-title" style="font-size:clamp(28px,3.5vw,44px);margin-bottom:16px;">
             Faça parte de uma comunidade que<br><span class="text-brand-gradient">transforma o setor público</span>
           </h2>
-          <p style="font-size:17px;color:var(--fg-3);margin-bottom:32px;">Acesse o catálogo completo por R$ 998 e tenha 1 ano para aprender no seu ritmo.</p>
+          <p style="font-size:17px;color:var(--fg-3);margin-bottom:32px;">Acesse qualquer minissérie por R$ {{ number_format(\App\Models\Classes::precoCatalogo(), 0, ',', '.') }} e tenha 1 ano para aprender no seu ritmo.</p>
           <a href="{{ route('checkout') }}" class="btn-ux btn-ux-primary btn-ux-lg">
             <i data-lucide="zap" style="width:16px;height:16px;fill:currentColor;stroke:none;"></i>
             Garantir minha vaga

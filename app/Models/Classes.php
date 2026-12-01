@@ -75,6 +75,49 @@ class Classes extends Model
         'confirmed' => 'boolean',
     ];
 
+    // ── Preço de venda ────────────────────────────────────────────────────
+    // Fonte única do preço da minissérie (páginas, carrinho e checkout).
+    // Campanha ativa (config/promocao.php) → preço da campanha; senão classes.valor.
+
+    public static function campanhaAtiva(): bool
+    {
+        return (float) config('promocao.preco') > 0;
+    }
+
+    /** Preço para textos genéricos do site (sem curso específico). */
+    public static function precoCatalogo(): float
+    {
+        return self::campanhaAtiva()
+            ? (float) config('promocao.preco')
+            : (float) config('promocao.preco_padrao');
+    }
+
+    /** Preço "de" (riscado) para textos genéricos; null sem campanha. */
+    public static function precoDeCatalogo(): ?float
+    {
+        return self::campanhaAtiva() ? (float) config('promocao.preco_de') : null;
+    }
+
+    /** $curso->preco_venda */
+    public function getPrecoVendaAttribute(): float
+    {
+        return self::campanhaAtiva()
+            ? (float) config('promocao.preco')
+            : (float) ($this->attributes['valor'] ?? 0);
+    }
+
+    /** $curso->price — alias usado por várias views (não existe coluna price). */
+    public function getPriceAttribute(): float
+    {
+        return $this->preco_venda;
+    }
+
+    /** $curso->valor_de — preço riscado (só durante a campanha). */
+    public function getValorDeAttribute(): ?float
+    {
+        return self::precoDeCatalogo();
+    }
+
     public function panels()
     {
         return $this->hasMany(Panel::class, 'classes_id', 'id')

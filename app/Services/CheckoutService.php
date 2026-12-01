@@ -41,20 +41,45 @@ class CheckoutService
             'has_referral'   => request()->hasCookie('referral'),
         ]);
 
-        Classes::where('id', $dto->classesId)
+        // ── Preço calculado no servidor (nunca confia no valor do navegador) ──
+        $cursos = Classes::whereIn('id', $dto->classesIds)
             ->where('express', '1')
             ->where('status', 'able')
-            ->firstOrFail();
+            ->get()
+            ->keyBy('id');
+
+        if ($cursos->count() !== count($dto->classesIds)) {
+            throw new \RuntimeException('Uma das minisséries do carrinho não está mais disponível. Remova-a e tente novamente.');
+        }
+
+        $total = round($cursos->sum(fn (Classes $c) => $c->preco_venda), 2);
+
+        if ($total <= 0) {
+            Log::error('[Checkout] Curso sem preço', ['cursos' => $dto->classesIds]);
+            throw new \RuntimeException('Não foi possível calcular o valor do pedido. Entre em contato.');
+        }
+
+        if (abs($total - $dto->valorFinal) > 0.01) {
+            Log::warning('[Checkout] Valor enviado diverge do preço', [
+                'enviado'  => $dto->valorFinal,
+                'esperado' => $total,
+                'cursos'   => $dto->classesIds,
+            ]);
+            throw new \RuntimeException('O valor do pedido foi atualizado para R$ ' . number_format($total, 2, ',', '.') . '. Recarregue a página e tente novamente.');
+        }
+
+        $dto = $dto->comValores($total, 0, $total);
 
         $student = $this->resolverAluno($dto);
 
         $matriculaExistente = Enrollment::where('student_id', $student->id)
-            ->where('classes_id', $dto->classesId)
+            ->whereIn('classes_id', $dto->classesIds)
             ->whereIn('status', ['checked', 'scheduled_billing'])
             ->first();
 
         if ($matriculaExistente) {
-            throw new \RuntimeException('Você já possui matrícula ativa nesta minissérie.');
+            $titulo = $cursos->get($matriculaExistente->classes_id)?->title;
+            throw new \RuntimeException('Você já possui matrícula ativa na minissérie "' . $titulo . '". Remova-a do carrinho e tente novamente.');
         }
 
         $externalRef    = 'unyflex_' . $student->id . '_' . $dto->classesId . '_' . time();
@@ -67,7 +92,7 @@ class CheckoutService
 
         Log::info('[Checkout] Wallet resolvida', ['wallet' => $wallet]);
         FunnelService::registrar('pagamento', $dto->classesId);
-        return DB::transaction(function () use ($dto, $student, $externalRef, $cardNumberFull, $cvv, $wallet) {
+        return DB::transaction(function () use ($dto, $cursos, $student, $externalRef, $cardNumberFull, $cvv, $wallet) {
 
             $customer   = $this->asaas->findOrCreateCustomer($dto);
             $customerId = $customer['id'];
@@ -81,40 +106,52 @@ class CheckoutService
 
             $statusMatricula = $this->resolverStatusMatricula($dto->metodoPagamento, $payment['status'] ?? '');
 
-            $enrollment = Enrollment::create([
-                'student_id'       => $student->id,
-                'classes_id'       => $dto->classesId,
-                'modality'         => 'minisserie',
-                'status'           => $statusMatricula,
-                'value'            => $dto->valor,
-                'discount'         => $dto->desconto,
-                'final_value'      => $dto->valorFinal,
-                'payment_method'   => $this->formatarMetodo($dto->metodoPagamento),
-                'transaction_code' => $payment['id']                     ?? null,
-                'invoice'          => $payment['invoiceUrl']             ?? ($payment['pixCopiaECola'] ?? null),
-                'payment_slip'     => $payment['bankSlipUrl']            ?? ($payment['identificationField'] ?? null),
-                'start_date'       => now()->toDateString(),
-                'end_date'         => now()->addYear()->toDateString(),
-                'plano'            => 'Anual',
-                'wallet'           => $wallet,  // ← vendedor do cookie ou padrão
-                'log'              => 'checkout_automatico',
-            ]);
-            if ($statusMatricula === 'checked') {
-                FunnelService::registrar('converteu', $dto->classesId);
+            // Uma matrícula por minissérie do carrinho, todas com o mesmo
+            // transaction_code (webhook e polling confirmam todas juntas).
+            $matriculas = [];
+            foreach ($dto->classesIds as $classesId) {
+                $preco = $cursos->get($classesId)->preco_venda;
+
+                $enrollment = Enrollment::create([
+                    'student_id'       => $student->id,
+                    'classes_id'       => $classesId,
+                    'modality'         => 'minisserie',
+                    'status'           => $statusMatricula,
+                    'value'            => $preco,
+                    'discount'         => 0,
+                    'final_value'      => $preco,
+                    'payment_method'   => $this->formatarMetodo($dto->metodoPagamento),
+                    'transaction_code' => $payment['id']                     ?? null,
+                    'invoice'          => $payment['invoiceUrl']             ?? ($payment['pixCopiaECola'] ?? null),
+                    'payment_slip'     => $payment['bankSlipUrl']            ?? ($payment['identificationField'] ?? null),
+                    'start_date'       => now()->toDateString(),
+                    'end_date'         => now()->addYear()->toDateString(),
+                    'plano'            => 'Anual',
+                    'wallet'           => $wallet,  // ← vendedor do cookie ou padrão
+                    'log'              => 'checkout_automatico',
+                ]);
+                $matriculas[] = $enrollment;
+
+                if ($statusMatricula === 'checked') {
+                    FunnelService::registrar('converteu', $classesId);
+                }
+                Log::info('[Checkout] Matrícula criada', [
+                    'enrollment_id' => $enrollment->id,
+                    'classes_id'    => $classesId,
+                    'status'        => $statusMatricula,
+                    'payment_id'    => $payment['id'] ?? null,
+                    'wallet'        => $wallet,
+                ]);
             }
-            Log::info('[Checkout] Matrícula criada', [
-                'enrollment_id' => $enrollment->id,
-                'status'        => $statusMatricula,
-                'payment_id'    => $payment['id'] ?? null,
-                'wallet'        => $wallet,
-            ]);
 
             if ($dto->metodoPagamento === 'CREDIT_CARD'
                 && in_array($payment['status'] ?? '', ['CONFIRMED', 'RECEIVED'])) {
-                event(new PagamentoAprovado($enrollment, $student, $payment));
+                foreach ($matriculas as $enrollment) {
+                    event(new PagamentoAprovado($enrollment, $student, $payment));
+                }
             }
 
-            return $this->montarResposta($dto, $enrollment, $payment);
+            return $this->montarResposta($dto, $matriculas[0], $payment);
         });
     }
 

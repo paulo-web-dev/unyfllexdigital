@@ -122,8 +122,13 @@ function playHeroVideo(){
     <div class="aos-fade" style="max-width:680px;margin:0 auto 36px;background:linear-gradient(135deg,rgba(0,114,255,0.12),rgba(0,163,255,0.06));border:1px solid rgba(0,163,255,0.3);border-radius:var(--r-lg);padding:16px 24px;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;text-align:center;">
       <span style="font-size:14px;color:var(--fg-2);">
         <i data-lucide="tag" style="width:16px;height:16px;stroke:var(--brand-300);fill:none;stroke-width:1.75;vertical-align:-3px;margin-right:4px;"></i>
-        De <span style="text-decoration:line-through;color:var(--fg-4);">R$ 1.990</span>
-        por <strong style="color:#fff;">10x de R$ 98</strong> ou <strong style="color:#fff;">R$ 899 à vista</strong>
+        @php
+          $precoCat  = \App\Models\Classes::precoCatalogo();
+          $precoDeCat = \App\Models\Classes::precoDeCatalogo() ?? 1990;
+          $parcCat   = config('promocao.parcelas');
+        @endphp
+        De <span style="text-decoration:line-through;color:var(--fg-4);">R$ {{ number_format($precoDeCat, 0, ',', '.') }}</span>
+        por <strong style="color:#fff;">{{ $parcCat }}x de R$ {{ number_format($precoCat / $parcCat, 2, ',', '.') }}</strong> ou <strong style="color:#fff;">R$ {{ number_format($precoCat, 0, ',', '.') }} à vista</strong>
       </span>
       <a href="{{ $waAjuda }}" target="_blank" style="font-size:13px;color:#25D366;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
         {!! $waIcon !!}
@@ -157,7 +162,7 @@ function playHeroVideo(){
               <button class="btn-ux btn-ux-primary btn-ux-sm btn-add-to-cart" style="flex:1;justify-content:center;"
                       data-course-id="{{ $curso->id }}"
                       data-course-title="{{ $curso->title }}"
-                      data-course-price="{{ $curso->price ?? 899 }}"
+                      data-course-price="{{ $curso->preco_venda }}"
                       data-course-thumb="https://unyflex.com.br/storage/cursos/banner/{{ $curso->photo }}"
                       data-course-slug="{{ $curso->slug }}"
                       aria-label="Adicionar {{ $curso->title }} ao carrinho">
