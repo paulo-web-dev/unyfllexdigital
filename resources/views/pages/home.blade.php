@@ -43,7 +43,7 @@
         <div class="hero-cta-group aos-fade aos-delay-3">
           <a href="#minisseries" class="btn-ux btn-ux-primary btn-ux-lg">
             <i data-lucide="zap" style="width:18px;height:18px;fill:currentColor;stroke:none;"></i>
-            Ver minisséries — a partir de 10x R$ 99
+            Ver minisséries — a partir de {{ \App\Models\Classes::parcelas() }}x de R$ {{ number_format(\App\Models\Classes::precoCatalogo() / \App\Models\Classes::parcelas(), 2, ',', '.') }}
           </a>
           <a href="{{ $waDuvidas }}" target="_blank" class="btn-ux btn-ux-ghost btn-ux-lg" style="color:#25D366;border-color:rgba(37,211,102,0.4);">
             {!! $waIcon !!}
@@ -443,7 +443,7 @@ function playHeroVideo(){
           Comece hoje e aplique<br><span class="text-brand-gradient">no seu órgão amanhã</span>
         </h2>
         <p style="font-size:18px;color:var(--fg-3);line-height:1.65;margin-bottom:36px;max-width:560px;margin-left:auto;margin-right:auto;">
-          Junte-se a mais de 49.000 servidores. A partir de 10x de R$ 99 — com certificado e garantia de 7 dias.
+          Junte-se a mais de 49.000 servidores. A partir de {{ \App\Models\Classes::parcelas() }}x de R$ {{ number_format(\App\Models\Classes::precoCatalogo() / \App\Models\Classes::parcelas(), 2, ',', '.') }} — com certificado e garantia de 7 dias.
         </p>
 
         <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:20px;">

@@ -371,7 +371,7 @@
           ['q'=>'Em quanto tempo recebo o acesso?','a'=>'No cartão de crédito, em até 5 minutos. No PIX, assim que o pagamento confirma. No boleto, em 1 a 2 dias úteis.'],
           ['q'=>'O certificado é reconhecido?','a'=>'Sim. Emitido pela Faculdade Unypublica, reconhecida pelo MEC. Vale para progressão funcional, concursos e comprovação de capacitação.'],
           ['q'=>'Por quanto tempo tenho acesso?','a'=>'12 meses a partir da matrícula. Assista, revise e baixe os materiais quantas vezes quiser.'],
-          ['q'=>'Posso pagar parcelado?','a'=>'Sim, em até 10x de R$ 98 sem juros no cartão. Também aceitamos PIX e boleto à vista.'],
+          ['q'=>'Posso pagar parcelado?','a'=>'Sim, em até ' . $parcelas . 'x de R$ ' . number_format($preco / $parcelas, 2, ',', '.') . ' sem juros no cartão. Também aceitamos PIX e boleto à vista.'],
           ['q'=>'E se eu não gostar?','a'=>'Você tem 7 dias de garantia incondicional. Pediu, devolvemos 100% do valor, sem burocracia.'],
           ['q'=>'Emite nota fiscal? Prefeitura pode comprar?','a'=>'Sim, nota fiscal para PF e PJ. Prefeituras podem comprar via CNPJ — fale com a gente no WhatsApp.'],
         ] as $faq)
@@ -410,7 +410,7 @@
           Comece <span class="text-brand-gradient">{{ \Illuminate\Support\Str::limit($curso->title, 40) }}</span> ainda hoje
         </h2>
         <p style="font-size:17px;color:var(--fg-3);line-height:1.65;margin-bottom:32px;max-width:540px;margin-left:auto;margin-right:auto;">
-          {{ $totalVideos }} episódios práticos por 10x de R$ 98. Junte-se a mais de 49.000 servidores capacitados.
+          {{ $totalVideos }} episódios práticos por {{ $parcelas }}x de R$ {{ number_format($preco / $parcelas, 2, ',', '.') }}. Junte-se a mais de 49.000 servidores capacitados.
         </p>
 
         <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
