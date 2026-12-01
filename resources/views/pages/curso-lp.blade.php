@@ -12,7 +12,7 @@
   $thumb = 'https://unyflex.com.br/storage/cursos/banner/' . $curso->photo;
   $preco    = $curso->preco_venda;                                // campanha ou classes.valor
   $precoDe  = $curso->valor_de ?? 1990;                           // riscado
-  $parcelas = config('promocao.parcelas');
+  $parcelas = \App\Models\Classes::parcelas();
 @endphp
 
 {{-- ================================================================

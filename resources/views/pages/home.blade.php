@@ -125,7 +125,7 @@ function playHeroVideo(){
         @php
           $precoCat  = \App\Models\Classes::precoCatalogo();
           $precoDeCat = \App\Models\Classes::precoDeCatalogo() ?? 1990;
-          $parcCat   = config('promocao.parcelas');
+          $parcCat   = \App\Models\Classes::parcelas();
         @endphp
         De <span style="text-decoration:line-through;color:var(--fg-4);">R$ {{ number_format($precoDeCat, 0, ',', '.') }}</span>
         por <strong style="color:#fff;">{{ $parcCat }}x de R$ {{ number_format($precoCat / $parcCat, 2, ',', '.') }}</strong> ou <strong style="color:#fff;">R$ {{ number_format($precoCat, 0, ',', '.') }} à vista</strong>

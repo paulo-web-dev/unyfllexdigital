@@ -406,7 +406,7 @@
       
         // Campanha de preço único (config/promocao.php): vale para todo item,
         // inclusive os gravados no carrinho antes da campanha.
-        const PRECO_CAMPANHA = {{ \App\Models\Classes::campanhaAtiva() ? (float) config('promocao.preco') : 0 }};
+        const PRECO_CAMPANHA = {{ \App\Models\Classes::precoCampanha() }};
 
         // Preço seguro de um item (fallback 0 deixa dado ruim VISÍVEL, em vez de virar 998)
         function itemPrice(item) {

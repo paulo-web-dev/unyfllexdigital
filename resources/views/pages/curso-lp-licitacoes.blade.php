@@ -13,7 +13,7 @@
 
   // ===== Valores: tudo derivado do campo "valor" do curso =====
   $preco        = $curso->preco_venda;             // preço à vista (campanha ou classes.valor)
-  $parcelas     = config('promocao.parcelas');     // nº máximo de parcelas
+  $parcelas     = \App\Models\Classes::parcelas();     // nº máximo de parcelas
   $valorParcela = $parcelas > 0 ? $preco / $parcelas : $preco;
   $precoDe      = $curso->valor_de ?? null;        // preço "cheio" opcional (riscado); aparece só se existir e for maior
   $fmt          = fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');

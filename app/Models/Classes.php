@@ -79,30 +79,45 @@ class Classes extends Model
     // Fonte única do preço da minissérie (páginas, carrinho e checkout).
     // Campanha ativa (config/promocao.php) → preço da campanha; senão classes.valor.
 
+    // Os padrões abaixo repetem config/promocao.php: se a config não estiver
+    // carregada (arquivo ausente ou config:cache antigo), o site não quebra.
+
+    /** Preço da campanha (0 = sem campanha). */
+    public static function precoCampanha(): float
+    {
+        return (float) config('promocao.preco', 199);
+    }
+
     public static function campanhaAtiva(): bool
     {
-        return (float) config('promocao.preco') > 0;
+        return self::precoCampanha() > 0;
+    }
+
+    /** Nº de parcelas sem juros anunciado (nunca menor que 1). */
+    public static function parcelas(): int
+    {
+        return max(1, (int) config('promocao.parcelas', 10));
     }
 
     /** Preço para textos genéricos do site (sem curso específico). */
     public static function precoCatalogo(): float
     {
         return self::campanhaAtiva()
-            ? (float) config('promocao.preco')
-            : (float) config('promocao.preco_padrao');
+            ? self::precoCampanha()
+            : (float) config('promocao.preco_padrao', 899);
     }
 
     /** Preço "de" (riscado) para textos genéricos; null sem campanha. */
     public static function precoDeCatalogo(): ?float
     {
-        return self::campanhaAtiva() ? (float) config('promocao.preco_de') : null;
+        return self::campanhaAtiva() ? (float) config('promocao.preco_de', 899) : null;
     }
 
     /** $curso->preco_venda */
     public function getPrecoVendaAttribute(): float
     {
         return self::campanhaAtiva()
-            ? (float) config('promocao.preco')
+            ? self::precoCampanha()
             : (float) ($this->attributes['valor'] ?? 0);
     }
 
