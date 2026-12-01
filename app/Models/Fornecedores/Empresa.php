@@ -34,6 +34,7 @@ class Empresa extends Model
         'enriquecida_em', 'enriquecimento_status', 'enriquecimento_tentativas', 'fonte_enriquecimento',
         'enriquecimento_erro', 'enriquecimento_solicitado_em', 'enriquecimento_reservado_em',
         'ultima_perda_ata_em', // Fase 3B
+        'razao_social_provisoria', // LP (007): nome digitado na pré-inscrição até chegar o dado oficial
     ];
 
     protected $casts = [
@@ -46,6 +47,7 @@ class Empresa extends Model
         'enriquecimento_solicitado_em' => 'datetime',
         'enriquecimento_reservado_em' => 'datetime',
         'ultima_perda_ata_em' => 'date',
+        'razao_social_provisoria' => 'boolean',
     ];
 
     /** Inabilitada/desclassificada (lido em ata) dentro da janela de "perdeu recentemente". */

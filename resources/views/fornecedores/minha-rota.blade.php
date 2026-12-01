@@ -57,26 +57,32 @@
                     <div class="fx-rota-lead__head">
                         @include('fornecedores._partials.score', ['score' => $lead->score, 'motivo' => $lead->motivo_score])
                         <div style="min-width:0">
-                            <h2 class="fx-rota-lead__nome">{{ $empresa->nomeExibicao() }}</h2>
+                            <h2 class="fx-rota-lead__nome">{{ $lead->nome_exibido }}</h2>
                             <div class="d-flex gap-1 flex-wrap align-items-center">
                                 @include('fornecedores._partials.etapa', ['etapa' => $lead->etapa])
-                                @include('fornecedores._partials.selos', ['empresa' => $empresa])
+                                @include('fornecedores._partials.etiquetas', ['lead' => $lead])
+                                @if ($item->motivo_inclusao === 'lp')<span class="fx-badge fx-badge--gold fx-badge--plain">Pré-inscrição LP</span>@endif
                                 @if ($item->motivo_inclusao === 'retorno')<span class="fx-badge fx-badge--info fx-badge--plain">Retorno agendado</span>@endif
                             </div>
                         </div>
                     </div>
 
                     <div class="fx-rota-telefones">
-                        @foreach ($empresa->telefonesValidos() as $t)
-                            <a class="fx-rota-ligar" href="tel:+55{{ $t }}"><i data-lucide="phone-call"></i><span>{{ F::telefone($t) }}</span></a>
+                        @foreach ($lead->telefonesDeContato() as $t)
+                            <a class="fx-rota-ligar" href="tel:+55{{ $t }}"><i data-lucide="phone-call"></i><span>{{ F::telefone($t) }}@if ($lead->contato_whatsapp) <small class="fx-muted">{{ $lead->origemTelefone($t) }}</small>@endif</span></a>
+                            @if ($lead->podeWhatsapp())
+                                <form method="POST" action="{{ route('forn.leads.whatsapp', $lead) }}" target="_blank">@csrf<input type="hidden" name="telefone" value="{{ $t }}"><button class="btn btn-sm btn-whats"><i data-lucide="message-circle"></i> WhatsApp</button></form>
+                            @endif
                         @endforeach
                     </div>
 
                     <dl class="fx-rota-info">
                         <div><dt>Último contato</dt><dd>{{ $ultimo ? F::quando($ultimo->created_at).' · '.$ultimo->resultadoLabel() : 'Primeiro contato' }}</dd></div>
                         @if ($lead->proxima_acao_em)<div><dt>Retorno combinado</dt><dd class="{{ $lead->proxima_acao_em->lt(now()) ? 'fx-vencida' : '' }}">{{ F::quando($lead->proxima_acao_em) }}</dd></div>@endif
-                        <div><dt>Licitações</dt><dd>{{ $participacoes['total'] }} participação(ões) · {{ $participacoes['venceu'] }} venceu · {{ $participacoes['perdeu'] }} perdeu</dd></div>
-                        <div><dt>Local</dt><dd>{{ $empresa->municipio ? $empresa->municipio.'/'.$empresa->uf : ($empresa->uf ?: '—') }}@if ($empresa->cnae_descricao) · {{ \Illuminate\Support\Str::limit($empresa->cnae_descricao, 60) }}@endif</dd></div>
+                        @if ($empresa)<div><dt>Licitações</dt><dd>{{ $participacoes['total'] }} participação(ões) · {{ $participacoes['venceu'] }} venceu · {{ $participacoes['perdeu'] }} perdeu</dd></div>@else<div><dt>Licitações</dt><dd class="fx-muted">Sem CNPJ informado</dd></div>@endif
+                        <div><dt>Local</dt><dd>{{ $lead->cidade_exibida ?: '—' }}@if ($empresa?->cnae_descricao) · {{ \Illuminate\Support\Str::limit($empresa->cnae_descricao, 60) }}@endif</dd></div>
+                        @if ($lead->plano_interesse)<div><dt>Plano de interesse</dt><dd>{{ config("lp_sejafornecedor.planos.{$lead->plano_interesse}.rotulo", $lead->plano_interesse) }}</dd></div>@endif
+                        @if ($lead->segmento_informado)<div><dt>Vende</dt><dd>{{ $lead->segmento_informado }}</dd></div>@endif
                     </dl>
                     @if ($ultimo && $ultimo->descricao)
                         <div class="fx-rota-nota"><i data-lucide="quote"></i> {{ \Illuminate\Support\Str::limit($ultimo->descricao, 220) }}</div>
@@ -88,7 +94,7 @@
                     <div class="fx-card__body">
                         @include('fornecedores._partials.registro-contato', [
                             'action' => route('forn.rotas.minha.resultado', $item),
-                            'empresa' => $empresa,
+                            'lead' => $lead,
                             'botao' => 'Registrar e ir para o próximo',
                             'compacto' => true,
                         ])
@@ -106,7 +112,7 @@
                             @foreach ($proximos as $p)
                                 <li class="d-flex align-items-center gap-2 px-3 py-2 border-bottom">
                                     @include('fornecedores._partials.score', ['score' => $p->lead->score])
-                                    <span class="text-truncate">{{ $p->lead->empresa->nomeExibicao() }}</span>
+                                    <span class="text-truncate">{{ $p->lead->nome_exibido }}</span>
                                 </li>
                             @endforeach
                         </ul>

@@ -1,6 +1,6 @@
 {{--
     Registro rápido de ligação. Usado na ficha do lead e na "Minha rota".
-    Parâmetros: $action (URL do POST), $empresa, $botao (texto), $extra (HTML de campos ocultos, opcional),
+    Parâmetros: $action (URL do POST), $lead, $botao (texto), $extra (HTML de campos ocultos, opcional),
     $compacto (bool: layout da rota no celular).
 --}}
 @php
@@ -15,7 +15,8 @@
         'numero_invalido' => ['phone-off', 'Nº inválido', 'warning'],
         'sem_interesse' => ['thumbs-down', 'Sem interesse', 'danger'],
     ];
-    $telefones = $empresa->telefonesValidos();
+    // WhatsApp informado na LP primeiro, depois os telefones da empresa (Lead::telefonesDeContato()).
+    $telefones = $lead->telefonesDeContato();
     $uid = 'rc'.substr(md5($action), 0, 6);
 @endphp
 <form method="POST" action="{{ $action }}" class="fx-contato {{ ! empty($compacto) ? 'fx-contato--compacto' : '' }}" data-fx-contato novalidate>
@@ -27,7 +28,7 @@
         <div class="mb-2">
             <label class="form-label small" for="{{ $uid }}-tel">Número discado</label>
             <select id="{{ $uid }}-tel" name="telefone" class="form-select form-select-sm">
-                @foreach ($telefones as $t)<option value="{{ $t }}">{{ F::telefone($t) }}</option>@endforeach
+                @foreach ($telefones as $t)<option value="{{ $t }}">{{ F::telefone($t) }}{{ $lead->contato_whatsapp ? " · ".$lead->origemTelefone($t) : "" }}</option>@endforeach
             </select>
         </div>
     @elseif (count($telefones) === 1)

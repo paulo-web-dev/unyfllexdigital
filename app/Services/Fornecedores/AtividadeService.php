@@ -97,12 +97,21 @@ class AtividadeService
         $this->recalcularProximaAcao($tarefa->lead);
     }
 
-    /** WhatsApp só depois de uma ligação atendida (opt-in da Meta). Registra a atividade. */
+    /**
+     * WhatsApp só depois de uma ligação atendida (opt-in da Meta) ou quando a pessoa pediu contato
+     * pelo WhatsApp na pré-inscrição da LP. Registra a atividade.
+     */
     public function registrarWhatsapp(Lead $lead, Usuario $autor, string $telefone): LeadAtividade
     {
         if (! $lead->podeWhatsapp()) {
-            throw new InvalidArgumentException('WhatsApp liberado só depois de uma ligação atendida.');
+            throw new InvalidArgumentException($lead->etapa === 'opt_out'
+                ? 'Lead em opt-out: nenhum contato pode ser feito.'
+                : 'WhatsApp liberado só depois de uma ligação atendida (ou de uma pré-inscrição na LP).');
         }
+
+        // Abrir o WhatsApp conta como contato: atualiza o último contato (e tira o lead da faixa
+        // "pré-inscrição LP sem contato" da geração de rotas).
+        $lead->forceFill(['ultimo_contato_em' => now()])->save();
 
         return LeadAtividade::create([
             'lead_id' => $lead->id, 'usuario_id' => $autor->id, 'tipo' => 'whatsapp', 'concluido_em' => now(),
@@ -124,19 +133,30 @@ class AtividadeService
         $lead->forceFill(['proxima_acao_em' => $proxima])->save();
     }
 
+    /**
+     * Marca como inválido o número que o vendedor discou: o WhatsApp informado na LP, o telefone
+     * da empresa ou os dois (mesmo número nos dois lugares). Sem número informado, vale o principal
+     * de Lead::telefonesDeContato() (o que a tela oferece primeiro).
+     */
     private function marcarTelefoneInvalido(Lead $lead, ?string $telefone): void
     {
-        $empresa = $lead->empresa;
-        if (! $empresa) {
+        $t = preg_replace('/\D/', '', (string) $telefone) ?: $lead->telefonePrincipalDeContato();
+        if (! $t) {
             return;
         }
-        $t = preg_replace('/\D/', '', (string) $telefone) ?: $empresa->telefonePrincipal();
-        if ($t && $t === $empresa->telefone) {
-            $empresa->telefone_invalido = true;
-        } elseif ($t && $t === $empresa->telefone2) {
-            $empresa->telefone2_invalido = true;
+        if ($lead->contato_whatsapp && $t === $lead->contato_whatsapp && ! $lead->contato_whatsapp_invalido) {
+            $lead->forceFill(['contato_whatsapp_invalido' => true])->save();
         }
-        $empresa->save();
+        $empresa = $lead->empresa_id ? $lead->empresa : null;
+        if ($empresa) {
+            if ($t === $empresa->telefone) {
+                $empresa->telefone_invalido = true;
+            }
+            if ($t === $empresa->telefone2) {
+                $empresa->telefone2_invalido = true;
+            }
+            $empresa->save();
+        }
         $this->score->recalcular($lead);
     }
 }

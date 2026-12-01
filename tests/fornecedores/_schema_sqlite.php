@@ -145,4 +145,41 @@ function forn_schema_sqlite(int $fase): void
     $s->table('forn_leads', function (Blueprint $t) {
         $t->unsignedBigInteger('origem_documento_id')->nullable();
     });
+
+    if ($fase < 5) {
+        return;
+    }
+
+    // ---- LP "Seja Fornecedor" (007): lead sem empresa, etiquetas, pré-inscrições.
+    // SQLite não altera coluna para NULL: a tabela (vazia neste ponto) é recriada com as colunas novas.
+    $s->drop('forn_leads');
+    $s->create('forn_leads', function (Blueprint $t) {
+        $t->id(); $t->unsignedBigInteger('empresa_id')->nullable()->unique(); $t->unsignedBigInteger('origem_documento_id')->nullable();
+        $t->string('origem')->default('pncp'); $t->string('contato_nome', 150)->nullable(); $t->string('contato_email', 190)->nullable();
+        $t->string('contato_whatsapp', 11)->nullable(); $t->boolean('contato_whatsapp_invalido')->default(false);
+        $t->string('empresa_nome_informada', 190)->nullable(); $t->string('cidade_informada', 120)->nullable(); $t->string('segmento_informado', 190)->nullable();
+        $t->string('plano_interesse', 20)->nullable(); $t->timestamp('lp_inscrito_em')->nullable();
+        $t->string('etapa')->default('novo'); $t->unsignedTinyInteger('score')->default(0);
+        $t->string('motivo_score', 600)->nullable(); $t->unsignedBigInteger('responsavel_id')->nullable(); $t->timestamp('proxima_acao_em')->nullable();
+        $t->string('motivo_perda')->nullable(); $t->decimal('valor_potencial', 12, 2)->nullable(); $t->timestamp('ultimo_contato_em')->nullable();
+        $t->timestamp('primeiro_atendimento_em')->nullable(); $t->timestamp('etapa_alterada_em')->nullable(); $t->timestamps();
+    });
+    $s->table('forn_empresas', function (Blueprint $t) {
+        $t->boolean('razao_social_provisoria')->default(false);
+    });
+    $s->create('forn_lead_etiquetas', function (Blueprint $t) {
+        $t->id(); $t->unsignedBigInteger('lead_id'); $t->string('etiqueta', 40); $t->unsignedBigInteger('criado_por')->nullable(); $t->timestamps();
+        $t->unique(['lead_id', 'etiqueta']);
+    });
+    $s->create('forn_lp_inscricoes', function (Blueprint $t) {
+        $t->id(); $t->string('form_id', 40); $t->string('nome', 150); $t->string('email', 190); $t->string('whatsapp', 11); $t->string('empresa', 190);
+        $t->string('cidade', 120); $t->char('cnpj', 14)->nullable(); $t->string('plano'); $t->string('segmento', 190)->nullable();
+        foreach (['utm_source', 'utm_medium', 'utm_campaign', 'utm_id', 'utm_term', 'utm_content'] as $u) {
+            $t->string($u)->nullable();
+        }
+        $t->string('fbclid', 500)->nullable(); $t->string('ip', 45)->nullable(); $t->string('user_agent', 500)->nullable();
+        $t->text('consentimento_texto')->nullable(); $t->timestamp('consentimento_em')->nullable();
+        $t->string('status')->default('recebida'); $t->string('erro', 500)->nullable(); $t->unsignedBigInteger('lead_id')->nullable();
+        $t->unsignedBigInteger('empresa_id')->nullable(); $t->boolean('lead_novo')->default(false); $t->timestamps();
+    });
 }

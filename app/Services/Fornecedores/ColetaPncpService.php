@@ -274,8 +274,10 @@ class ColetaPncpService
             $cont['empresas_novas']++;
             $this->leads->automaticoParaNovaEmpresa($empresa);
         } else {
+            // Razão social provisória (digitada na LP) dá lugar ao nome oficial do PNCP.
+            $provisoria = (bool) ($empresa->razao_social_provisoria ?? false);
             $completar = array_filter([
-                'razao_social' => $empresa->razao_social ? null : $this->texto($r['nomeRazaoSocialFornecedor'] ?? null, 255),
+                'razao_social' => $empresa->razao_social && ! $provisoria ? null : $this->texto($r['nomeRazaoSocialFornecedor'] ?? null, 255),
                 'porte' => $empresa->porte ? null : $porte,
             ]);
             if (! $empresa->enriquecida_em) {
@@ -284,6 +286,9 @@ class ColetaPncpService
                         $completar[$campo] = $valor;
                     }
                 }
+            }
+            if ($provisoria && isset($completar['razao_social'])) {
+                $completar['razao_social_provisoria'] = false;
             }
             if ($completar) {
                 $empresa->fill($completar)->save();

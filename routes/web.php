@@ -80,6 +80,9 @@ $fornRotas->group(function () {
         Route::post('/leads/{lead}/atividades', [$f.'LeadController', 'atividade'])->name('leads.atividades')->whereNumber('lead');
         Route::post('/leads/{lead}/whatsapp', [$f.'LeadController', 'whatsapp'])->name('leads.whatsapp')->whereNumber('lead');
         Route::put('/leads/{lead}/contato', [$f.'LeadController', 'contato'])->name('leads.contato')->whereNumber('lead');
+        // LP (007): lead sem empresa recebe o CNPJ; conflito → mesclar (vendedor só para a própria carteira)
+        Route::post('/leads/{lead}/vincular-cnpj', [$f.'LeadController', 'vincular'])->name('leads.vincular')->whereNumber('lead');
+        Route::post('/leads/{lead}/mesclar/{destino}', [$f.'LeadController', 'mesclar'])->name('leads.mesclar')->whereNumber(['lead', 'destino']);
         Route::post('/atividades/{atividade}/concluir', [$f.'LeadController', 'concluir'])->name('atividades.concluir')->whereNumber('atividade');
         // Minha rota de hoje — qualquer papel, sempre a rota do próprio usuário.
         Route::get('/minha-rota', [$f.'MinhaRotaController', 'index'])->name('rotas.minha');
@@ -211,6 +214,14 @@ Route::get('/guia-licitacoes/obrigado', [GuiaLicitacoesController::class, 'obrig
 Route::get('/guia-licitacoes/arquivo', [GuiaLicitacoesController::class, 'arquivo'])
     ->name('guia.arquivo')
     ->middleware('signed');
+
+// ---- LP "Seja Fornecedor" (imersão) → pré-inscrição vira lead no CRM do Fornecedores ----
+// Fora do grupo /fornecedores e sem login. POST limitado por IP (RouteServiceProvider: lp-sejafornecedor).
+Route::get('/sejafornecedor', [\App\Http\Controllers\Lp\SejaFornecedorController::class, 'index'])->name('lp.sejafornecedor.index');
+Route::post('/sejafornecedor', [\App\Http\Controllers\Lp\SejaFornecedorController::class, 'enviar'])
+    ->name('lp.sejafornecedor.enviar')->middleware('throttle:lp-sejafornecedor');
+Route::get('/sejafornecedor/obrigado', [\App\Http\Controllers\Lp\SejaFornecedorController::class, 'obrigado'])->name('lp.sejafornecedor.obrigado');
+
 // ── Auth ──────────────────────────────────────────────────────────────────
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');

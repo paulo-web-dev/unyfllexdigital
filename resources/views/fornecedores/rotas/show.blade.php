@@ -3,7 +3,7 @@
 @php
     use App\Services\Fornecedores\Formatador as F;
     $editavel = $rota->status !== 'concluida';
-    $motivos = ['retorno' => ['info', 'Retorno'], 'score' => ['gold', 'Score'], 'antigo' => ['neutral', 'Sem contato'], 'manual' => ['neutral', 'Manual']];
+    $motivos = ['lp' => ['gold', 'Pré-inscrição LP'], 'retorno' => ['info', 'Retorno'], 'score' => ['gold', 'Score'], 'antigo' => ['neutral', 'Sem contato'], 'manual' => ['neutral', 'Manual']];
 @endphp
 
 @section('content')
@@ -33,9 +33,9 @@
                                 @if ($editavel && $i->status === 'pendente')<span class="fx-rota-alca" title="Arrastar"><i data-lucide="grip-vertical"></i></span>@else<span class="fx-rota-alca"></span>@endif
                                 @include('fornecedores._partials.score', ['score' => $i->lead->score, 'motivo' => $i->lead->motivo_score])
                                 <div class="flex-grow-1" style="min-width:0">
-                                    <a class="fw-semibold text-decoration-none" href="{{ route('forn.leads.show', $i->lead) }}">{{ $i->lead->empresa->nomeExibicao() }}</a>
-                                    @include('fornecedores._partials.selos', ['empresa' => $i->lead->empresa])
-                                    <div class="small fx-muted">{{ F::telefone($i->lead->empresa->telefonePrincipal()) }} · @include('fornecedores._partials.etapa', ['etapa' => $i->lead->etapa])
+                                    <a class="fw-semibold text-decoration-none" href="{{ route('forn.leads.show', $i->lead) }}">{{ $i->lead->nome_exibido }}</a>
+                                    @include('fornecedores._partials.etiquetas', ['lead' => $i->lead])
+                                    <div class="small fx-muted">{{ F::telefone($i->lead->telefonePrincipalDeContato()) }} · @include('fornecedores._partials.etapa', ['etapa' => $i->lead->etapa])
                                         @if ($i->lead->proxima_acao_em) · retorno {{ F::quando($i->lead->proxima_acao_em) }}@endif</div>
                                 </div>
                                 <span class="fx-badge fx-badge--{{ $motivos[$i->motivo_inclusao][0] ?? 'neutral' }} fx-badge--plain">{{ $motivos[$i->motivo_inclusao][1] ?? '—' }}</span>
@@ -64,7 +64,7 @@
                                 @csrf
                                 <label class="form-label small" for="lead_id">Lead da carteira (por score)</label>
                                 <select id="lead_id" name="lead_id" class="form-select mb-2">
-                                    @foreach ($candidatos as $c)<option value="{{ $c->id }}">{{ $c->score }} · {{ $c->empresa->nomeExibicao() }}</option>@endforeach
+                                    @foreach ($candidatos as $c)<option value="{{ $c->id }}">{{ $c->score }} · {{ $c->nome_exibido }}</option>@endforeach
                                 </select>
                                 <button class="btn btn-ink w-100"><i data-lucide="plus"></i> Adicionar ao fim</button>
                             </form>

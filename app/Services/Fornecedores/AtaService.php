@@ -921,7 +921,11 @@ class AtaService
         foreach (Lead::where('origem_documento_id', $doc->id)->get() as $lead) {
             $intocado = $lead->etapa === 'novo' && ! $lead->responsavel_id
                 && ! \App\Models\Fornecedores\LeadAtividade::where('lead_id', $lead->id)->exists()
-                && ! DB::table('forn_rota_itens')->where('lead_id', $lead->id)->exists();
+                && ! DB::table('forn_rota_itens')->where('lead_id', $lead->id)->exists()
+                // Recebeu pré-inscrição da LP (ou etiqueta): nunca apagar.
+                && ! (Instalacao::lp() && ($lead->lp_inscrito_em
+                    || DB::table('forn_lead_etiquetas')->where('lead_id', $lead->id)->exists()
+                    || DB::table('forn_lp_inscricoes')->where('lead_id', $lead->id)->exists()));
             $intocado ? $lead->delete() : $lead->forceFill(['origem_documento_id' => null])->save();
         }
     }

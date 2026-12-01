@@ -175,6 +175,9 @@ function forn_teste_schema(int $fase): void
         if ($fase >= 4) { // 4 = Fase 3B
             $arquivos[] = '006_fase3b.sql';
         }
+        if ($fase >= 5) { // 5 = LP "Seja Fornecedor"
+            $arquivos[] = '007_lp_sejafornecedor.sql';
+        }
         foreach ($arquivos as $a) {
             DB::unprepared(file_get_contents($root.'/database/fornecedores/'.$a));
         }

@@ -255,3 +255,38 @@ Envs: `FORNECEDORES_N8N_WEBHOOK_ATAS`, `FORNECEDORES_ATAS_LOTE`, `FORNECEDORES_A
 
 SQL: `database/fornecedores/006_fase3b.sql` (idempotente). Sem envs novas: tudo em Configurações.
 
+
+---
+
+## 14. LP "Seja Fornecedor" → CRM (01/12/2026)
+
+Imersão presencial (20 e 21/01, Curitiba). Página pública em `digital.unyflex.com.br/sejafornecedor`, fora do grupo `/fornecedores`, sem login.
+
+| Item | Onde |
+|---|---|
+| Rotas | `GET /sejafornecedor` (`lp.sejafornecedor.index`), `POST /sejafornecedor` (`.enviar`, `throttle:lp-sejafornecedor` = 5/min por IP), `GET /sejafornecedor/obrigado` (`.obrigado`, noindex) |
+| Código | `Lp\SejaFornecedorController`, `Requests\Lp\SejaFornecedorRequest`, `Services\Fornecedores\LpInscricaoService`, `LeadVinculoService` |
+| Views / assets | `resources/views/lp/sejafornecedor/*` (layout próprio) · `public/lp/sejafornecedor/{css,js,img}` (CSS e textos idênticos ao protótipo em `docs/fornecedores/lp-sejafornecedor/`) |
+| Config | `config/lp_sejafornecedor.php` (preços, datas, textos de pagamento, pixel, consentimento) · env `LP_SEJAFORNECEDOR_RESPONSAVEL_EMAIL` |
+| SQL | `database/fornecedores/007_lp_sejafornecedor.sql` · conferência `Instalacao::diagnosticoLp()` |
+
+**Rastreamento:** Meta Pixel base em todas as páginas; `fbq('track','Lead')` **só** no carregamento do obrigado. O obrigado não recebe dados pessoais na URL (flash com o primeiro nome). UTMs (6) + `fbclid` vão no POST e ficam em `forn_lp_inscricoes`.
+
+**Fluxo:** a inscrição é gravada antes de tudo (`forn_lp_inscricoes`, com consentimento: texto, data/hora, IP). Depois, numa transação: dedup do lead por (a) empresa do CNPJ, (b) WhatsApp de contato, (c) e-mail de contato (leads abertos); se (a) e (b/c) diferem, usa (a) e anota. Falha → inscrição `erro` + `forn_execucoes` tipo `lp`; a pessoa vê o obrigado mesmo assim. Honeypot `site` finge sucesso.
+
+**Regras no CRM:**
+- Lead novo: etapa `novo`, `origem = lp`, etiqueta **LP**, responsável = usuário do e-mail configurado (ignora o limite por vendedor), `plano_interesse`, tarefa "Retornar pré-inscrição da LP" agora.
+- Existente: não duplica; etiqueta + nota + tarefa; responsável mantido (só preenche vazio); `perdido` → `interessado`; `matriculado` mantém; `opt_out` → só nota.
+- Responsável inexistente/inativo: lead sem dono + `forn_execucoes` tipo `lp` + alerta no dashboard (admin/gestor).
+- Rota: entra na posição 1 da rota de hoje do responsável (concluída volta a liberada); na geração, a faixa `lp` (pré-inscrição sem contato depois dela) vem antes de retornos e score.
+- Score: peso `origem_lp` (padrão 40, Configurações). Lead sem empresa pontua só LP, proximidade pela cidade digitada (`sede_municipio_nome`) e telefone de contato.
+- WhatsApp liberado desde o início para quem fez pré-inscrição (`lp_inscrito_em`). Abrir o WhatsApp pela ficha ou pela rota conta como contato (`ultimo_contato_em`): o lead sai da faixa "LP sem contato" da geração de rotas.
+- CNPJ inativo em lead de origem `lp`: **não** vira perdido nem zera o score; alerta na ficha + nota.
+
+**Lead sem empresa:** `forn_leads.empresa_id` NULL + `contato_*`, `empresa_nome_informada`, `cidade_informada`, `segmento_informado`. Telas usam `$lead->nome_exibido`, `$lead->cidade_exibida` e `Lead::telefonesDeContato()` (WhatsApp da LP primeiro, depois a empresa). Consultas de lead usam `LEFT JOIN forn_empresas`. "Número inválido" marca o telefone discado (contato, empresa ou os dois). Na ficha, o vendedor vincula o CNPJ; se já existe lead da empresa, mescla (gestor/admin quando o lead é de outro vendedor) com snapshot em `forn_execucoes` (tipo `crm`, workflow `mesclar-leads`), mostrado na ficha do lead que ficou.
+
+**Empresa criada pela LP:** `razao_social` = empresa digitada, `razao_social_provisoria = 1`; enriquecimento e PNCP substituem pelo nome oficial. Empresa existente não é alterada.
+
+**Protótipo:** `docs/fornecedores/lp-sejafornecedor/index.html` fica como referência de texto e visual. As imagens ficam só em `public/lp/sejafornecedor/img/`, então o protótipo aberto direto do `docs/` aparece sem fotos. A bateria `lp` compara o texto visível e o CSS da página Laravel com esse arquivo.
+
+**Pendência (tarefa separada): TrustProxies.** `app/Http/Middleware/TrustProxies.php` confia em qualquer proxy (`$proxies = '*'`). O limite de 5 envios por minuto da LP usa `$request->ip()`, que vem do `X-Forwarded-For`, e um cliente pode forjar esse cabeçalho para burlar o limite. Restringir `$proxies` aos IPs do proxy Apache e da rede Docker de produção, e conferir o IP gravado em `forn_lp_inscricoes.ip` depois da troca.

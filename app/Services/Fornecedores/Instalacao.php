@@ -177,6 +177,53 @@ class Instalacao
         ];
     }
 
+    // LP "Seja Fornecedor" = 007_lp_sejafornecedor.sql (lead sem empresa, etiquetas, pré-inscrições).
+    public const LP = ['forn_lead_etiquetas', 'forn_lp_inscricoes'];
+
+    public const LP_COLUNAS = [
+        'forn_leads' => ['origem', 'contato_nome', 'contato_email', 'contato_whatsapp', 'contato_whatsapp_invalido',
+            'empresa_nome_informada', 'cidade_informada', 'segmento_informado', 'plano_interesse', 'lp_inscrito_em'],
+        'forn_empresas' => ['razao_social_provisoria'],
+    ];
+
+    /** O CRM só usa as colunas/tabelas da LP quando o 007 foi rodado (antes disso, tudo como antes). */
+    public static function lp(): bool
+    {
+        if (! array_key_exists('__lp', self::$cache)) {
+            self::$cache['__lp'] = self::fase2() && self::todas(self::LP) && empty(self::colunasFaltandoLp());
+        }
+
+        return self::$cache['__lp'];
+    }
+
+    public static function colunasFaltandoLp(): array
+    {
+        $faltando = [];
+        foreach (self::LP_COLUNAS as $tabela => $colunas) {
+            try {
+                $existentes = array_map('strtolower', Schema::getColumnListing($tabela));
+            } catch (Throwable) {
+                $existentes = [];
+            }
+            foreach (array_diff($colunas, $existentes) as $c) {
+                $faltando[] = "{$tabela}.{$c}";
+            }
+        }
+
+        return $faltando;
+    }
+
+    /** Conferência pós-SQL (para rodar no tinker depois do 007). */
+    public static function diagnosticoLp(): array
+    {
+        return [
+            'ok' => self::lp(),
+            'fase2' => self::fase2(),
+            'tabelas_faltando' => array_values(array_filter(self::LP, fn ($t) => ! self::tem($t))),
+            'colunas_faltando' => self::colunasFaltandoLp(),
+        ];
+    }
+
     /** Limpa o cache por request (testes e comandos longos). */
     public static function limpar(): void
     {

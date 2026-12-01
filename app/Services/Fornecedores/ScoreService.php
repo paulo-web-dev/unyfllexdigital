@@ -7,6 +7,7 @@ use App\Models\Fornecedores\Lead;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Score do lead (0–100), com pesos em Configurações (forn_config.score_pesos):
@@ -15,11 +16,15 @@ use Illuminate\Support\Facades\DB;
  *   participacao_12m × n (até participacao_12m_max)  participações nos últimos 12 meses
  *   porte_me_epp   porte ME ou EPP
  *   sede_municipio / sede_uf   proximidade da SEDE da Unyflex (Configurações), pela cidade da
- *                  empresa vinda do enriquecimento; sem enriquecimento, pela localidadeFornecedor do PNCP
- *   telefone       tem telefone válido
+ *                  empresa vinda do enriquecimento; sem enriquecimento, pela localidadeFornecedor do PNCP;
+ *                  sem empresa, pela cidade digitada na LP (comparada com "sede_municipio_nome")
+ *   telefone       tem telefone válido (da empresa ou o WhatsApp informado na LP)
  *   recente_60d    participou nos últimos 60 dias
  *   perdeu_recente_ata  inabilitada/desclassificada (lido em ata) dentro de "perdedor_recente_dias" (Fase 3B)
- * A soma é limitada a 100. CNPJ com situação diferente de ATIVA = 0.
+ *   origem_lp      fez pré-inscrição na LP (demanda ativa)
+ * A soma é limitada a 100. Lead SEM empresa: os critérios de licitação somam 0.
+ * CNPJ com situação diferente de ATIVA = 0, EXCETO lead de origem "lp" (a pessoa pediu contato:
+ * mantém o score e a ficha mostra o alerta "CNPJ informado está inativo").
  */
 class ScoreService
 {
@@ -40,12 +45,9 @@ class ScoreService
         foreach ($leads->chunk(500) as $bloco) {
             $bloco = new EloquentCollection($bloco->values()->all());
             $bloco->loadMissing('empresa');
-            $estat = $this->estatisticas($bloco->pluck('empresa_id')->all());
+            $estat = $this->estatisticas($bloco->pluck('empresa_id')->filter()->all());
             foreach ($bloco as $lead) {
-                if (! $lead->empresa) {
-                    continue;
-                }
-                [$score, $motivo] = $this->calcular($lead->empresa, $estat[$lead->empresa_id] ?? []);
+                [$score, $motivo] = $this->calcular($lead, $lead->empresa_id ? ($estat[$lead->empresa_id] ?? []) : []);
                 if ($lead->score !== $score || $lead->motivo_score !== $motivo) {
                     $lead->forceFill(['score' => $score, 'motivo_score' => $motivo])->save();
                 }
@@ -57,9 +59,11 @@ class ScoreService
     }
 
     /** @return array{0:int,1:string} [score, motivo] */
-    public function calcular(Empresa $empresa, array $e): array
+    public function calcular(Lead $lead, array $e): array
     {
-        if ($empresa->estaAtiva() === false) {
+        $empresa = $lead->empresa_id ? $lead->empresa : null;
+        $inativa = $empresa && $empresa->estaAtiva() === false;
+        if ($inativa && ! $lead->ehDaLp()) {
             return [0, 'CNPJ '.mb_strtolower((string) $empresa->situacao_cadastral).' na Receita (score zerado)'];
         }
 
@@ -73,38 +77,39 @@ class ScoreService
             }
         };
 
-        $perdeu = (int) ($e['perdeu'] ?? 0);
-        $venceu = (int) ($e['venceu'] ?? 0);
-        $n12 = (int) ($e['part_12m'] ?? 0);
-
-        if ($perdeu > 0) {
-            $somar((int) $p['perdeu'], $perdeu === 1 ? 'Perdeu em 1 licitação' : "Perdeu em {$perdeu} licitações");
-        }
-        if (isset($p['perdeu_recente_ata']) && $empresa->perdeuRecentemente()) {
-            $somar((int) $p['perdeu_recente_ata'], 'Inabilitada/desclassificada recentemente (ata)');
-        }
-        if ($venceu > 0) {
-            $somar((int) $p['venceu'], $venceu === 1 ? 'Venceu 1 vez' : "Venceu {$venceu} vezes");
-        }
-        if ($n12 > 0) {
-            $somar(min($n12 * (int) $p['participacao_12m'], (int) $p['participacao_12m_max']), "{$n12} participação(ões) em 12 meses");
-        }
-        if ($this->ehMeEpp($empresa->porte)) {
-            $somar((int) $p['porte_me_epp'], 'Porte '.mb_strtoupper((string) $empresa->porte));
+        if ($lead->lp_inscrito_em) {
+            $somar((int) ($p['origem_lp'] ?? 0), 'Pré-inscrição na LP');
         }
 
-        $sedeIbge = (string) $this->config->get('sede_codigo_ibge');
-        $sedeUf = mb_strtoupper((string) $this->config->get('sede_uf'));
-        if ($sedeIbge !== '' && $empresa->codigo_ibge === $sedeIbge) {
-            $somar((int) $p['sede_municipio'], 'Mesmo município da sede');
-        } elseif ($sedeUf !== '' && mb_strtoupper((string) $empresa->uf) === $sedeUf) {
-            $somar((int) $p['sede_uf'], "Mesma UF da sede ({$sedeUf})");
+        if ($empresa) {
+            $perdeu = (int) ($e['perdeu'] ?? 0);
+            $venceu = (int) ($e['venceu'] ?? 0);
+            $n12 = (int) ($e['part_12m'] ?? 0);
+
+            if ($perdeu > 0) {
+                $somar((int) $p['perdeu'], $perdeu === 1 ? 'Perdeu em 1 licitação' : "Perdeu em {$perdeu} licitações");
+            }
+            if (isset($p['perdeu_recente_ata']) && $empresa->perdeuRecentemente()) {
+                $somar((int) $p['perdeu_recente_ata'], 'Inabilitada/desclassificada recentemente (ata)');
+            }
+            if ($venceu > 0) {
+                $somar((int) $p['venceu'], $venceu === 1 ? 'Venceu 1 vez' : "Venceu {$venceu} vezes");
+            }
+            if ($n12 > 0) {
+                $somar(min($n12 * (int) $p['participacao_12m'], (int) $p['participacao_12m_max']), "{$n12} participação(ões) em 12 meses");
+            }
+            if ($this->ehMeEpp($empresa->porte)) {
+                $somar((int) $p['porte_me_epp'], 'Porte '.mb_strtoupper((string) $empresa->porte));
+            }
         }
 
-        if ($empresa->temTelefoneValido()) {
+        [$pontosLocal, $textoLocal] = $this->proximidade($lead, $empresa, $p);
+        $somar($pontosLocal, $textoLocal);
+
+        if ($lead->telefonePrincipalDeContato() !== null) {
             $somar((int) $p['telefone'], 'Tem telefone');
         }
-        if (! empty($e['recente'])) {
+        if ($empresa && ! empty($e['recente'])) {
             $somar((int) $p['recente_60d'], 'Participou nos últimos 60 dias');
         }
 
@@ -113,8 +118,58 @@ class ScoreService
         if ($soma > 100) {
             $motivo .= " · soma {$soma}, limitada a 100";
         }
+        if ($inativa) {
+            $motivo = 'CNPJ informado '.mb_strtolower((string) $empresa->situacao_cadastral).' na Receita (lead da LP: score mantido) · '.$motivo;
+        }
 
         return [$score, mb_substr($motivo, 0, 600)];
+    }
+
+    /**
+     * Proximidade da sede. Com empresa localizada: código IBGE / UF da empresa (regra original).
+     * Sem localização da empresa: cidade digitada na LP ("Curitiba", "Curitiba/PR", "Curitiba - PR").
+     *
+     * @return array{0:int,1:string}
+     */
+    private function proximidade(Lead $lead, ?Empresa $empresa, array $p): array
+    {
+        $sedeIbge = (string) $this->config->get('sede_codigo_ibge');
+        $sedeUf = mb_strtoupper((string) $this->config->get('sede_uf'));
+
+        if ($empresa && ($empresa->codigo_ibge || $empresa->uf)) {
+            if ($sedeIbge !== '' && $empresa->codigo_ibge === $sedeIbge) {
+                return [(int) $p['sede_municipio'], 'Mesmo município da sede'];
+            }
+            if ($sedeUf !== '' && mb_strtoupper((string) $empresa->uf) === $sedeUf) {
+                return [(int) $p['sede_uf'], "Mesma UF da sede ({$sedeUf})"];
+            }
+
+            return [0, ''];
+        }
+
+        $cidade = trim((string) $lead->cidade_informada);
+        if ($cidade === '') {
+            return [0, ''];
+        }
+        $uf = null;
+        if (preg_match('/^(.*?)\s*(?:\/|-|,)\s*([A-Za-z]{2})$/u', $cidade, $m)) {
+            $cidade = $m[1];
+            $uf = mb_strtoupper($m[2]);
+        }
+        $sedeNome = self::normalizarCidade((string) $this->config->get('sede_municipio_nome'));
+        if ($sedeNome !== '' && self::normalizarCidade($cidade) === $sedeNome && ($uf === null || $uf === $sedeUf)) {
+            return [(int) $p['sede_municipio'], 'Mesmo município da sede (cidade informada)'];
+        }
+        if ($uf !== null && $sedeUf !== '' && $uf === $sedeUf) {
+            return [(int) $p['sede_uf'], "Mesma UF da sede ({$sedeUf}, cidade informada)"];
+        }
+
+        return [0, ''];
+    }
+
+    public static function normalizarCidade(string $s): string
+    {
+        return trim(preg_replace('/\s+/', ' ', mb_strtolower(Str::ascii($s))));
     }
 
     private function ehMeEpp(?string $porte): bool

@@ -225,6 +225,11 @@ class EnriquecimentoService
             }
         }
 
+        // Razão social provisória (digitada na LP): o dado oficial sempre a substitui.
+        if (! empty($colunas['razao_social']) && Instalacao::lp()) {
+            $colunas['razao_social_provisoria'] = false;
+        }
+
         $empresa->forceFill($colunas + [
             'enriquecida_em' => now(),
             'enriquecimento_status' => Empresa::ENRIQ_OK,

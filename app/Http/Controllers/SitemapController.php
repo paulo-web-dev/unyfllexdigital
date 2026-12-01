@@ -22,6 +22,9 @@ class SitemapController extends Controller
             $urls[] = ['loc' => $cat->url, 'changefreq' => 'weekly', 'priority' => '0.7'];
         }
 
+        // LP da imersão "Seja Fornecedor" (o obrigado fica de fora: noindex)
+        $urls[] = ['loc' => route('lp.sejafornecedor.index'), 'changefreq' => 'weekly', 'priority' => '0.8'];
+
         // raiz do blog
         $urls[] = ['loc' => route('blog.index'), 'changefreq' => 'daily', 'priority' => '0.8'];
 

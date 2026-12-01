@@ -43,7 +43,7 @@
             <form method="GET" class="fx-filters">
                 @if (request('etapa'))<input type="hidden" name="etapa" value="{{ request('etapa') }}">@endif
                 <div style="flex:2 1 200px">
-                    <label class="form-label" for="q">Empresa ou CNPJ</label>
+                    <label class="form-label" for="q">Empresa, CNPJ ou contato</label>
                     <input type="search" id="q" name="q" value="{{ request('q') }}" class="form-control">
                 </div>
                 @if ($usuario->vePorTodos())
@@ -83,6 +83,24 @@
                         <option value="0" @selected(request('telefone') === '0')>Sem telefone</option>
                     </select>
                 </div>
+                @if (! empty($etiquetas) && $etiquetas->isNotEmpty())
+                    <div>
+                        <label class="form-label" for="etiqueta">Etiqueta</label>
+                        <select id="etiqueta" name="etiqueta" class="form-select">
+                            <option value="">Todas</option>
+                            @foreach ($etiquetas as $et)<option value="{{ $et }}" @selected(request('etiqueta') === $et)>{{ $et }}</option>@endforeach
+                        </select>
+                    </div>
+                @endif
+                @if (\App\Services\Fornecedores\Instalacao::lp())
+                    <div>
+                        <label class="form-label" for="origem">Origem</label>
+                        <select id="origem" name="origem" class="form-select">
+                            <option value="">Todas</option>
+                            @foreach (\App\Models\Fornecedores\Lead::ORIGENS as $k => $r)<option value="{{ $k }}" @selected(request('origem') === $k)>{{ $r }}</option>@endforeach
+                        </select>
+                    </div>
+                @endif
                 <div>
                     <label class="form-label" for="sem_contato">Sem contato há</label>
                     <select id="sem_contato" name="sem_contato" class="form-select">
@@ -166,19 +184,19 @@
                                     @if ($usuario->vePorTodos())<td><input type="checkbox" class="form-check-input" name="ids[]" value="{{ $l->id }}" data-fx-check aria-label="Selecionar"></td>@endif
                                     <td>@include('fornecedores._partials.score', ['score' => $l->score, 'motivo' => $l->motivo_score])</td>
                                     <td>
-                                        <a class="fx-row-link" href="{{ route('forn.leads.show', $l) }}">{{ $l->empresa->nomeExibicao() }}</a>
-                                        @include('fornecedores._partials.selos', ['empresa' => $l->empresa])
-                                        <div class="small fx-muted fx-mono">{{ $l->empresa->cnpjFormatado() }}</div>
+                                        <a class="fx-row-link" href="{{ route('forn.leads.show', $l) }}">{{ $l->nome_exibido }}</a>
+                                        @include('fornecedores._partials.etiquetas', ['lead' => $l])
+                                        <div class="small fx-muted fx-mono">{{ $l->empresa ? $l->empresa->cnpjFormatado() : ($l->contato_nome ?: '—') }}</div>
                                     </td>
                                     <td>@include('fornecedores._partials.etapa', ['etapa' => $l->etapa])
                                         @if ($l->etapa === 'perdido' && $l->motivo_perda)<div class="small fx-muted">{{ $l->motivo_perda }}</div>@endif</td>
                                     @if ($usuario->vePorTodos())<td class="small">{{ $l->responsavel->nome ?? '—' }}</td>@endif
                                     <td class="small text-nowrap">
-                                        @if ($tel = $l->empresa->telefonePrincipal())
+                                        @if ($tel = $l->telefonePrincipalDeContato())
                                             <a href="tel:+55{{ $tel }}" class="text-decoration-none">{{ F::telefone($tel) }}</a>
                                         @else <span class="fx-muted">—</span> @endif
                                     </td>
-                                    <td class="small">{{ $l->empresa->municipio ? $l->empresa->municipio.'/'.$l->empresa->uf : ($l->empresa->uf ?: '—') }}</td>
+                                    <td class="small">{{ $l->cidade_exibida ?: '—' }}</td>
                                     <td class="small fx-muted text-nowrap">{{ F::quando($l->ultimo_contato_em, 'nunca') }}</td>
                                     <td class="small text-nowrap {{ $vencida ? 'fx-vencida' : '' }}">{{ F::quando($l->proxima_acao_em) }}</td>
                                 </tr>

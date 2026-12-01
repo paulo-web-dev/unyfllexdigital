@@ -12,6 +12,8 @@ use App\Services\Fornecedores\ConsultaService;
 use App\Services\Fornecedores\ExportacaoService;
 use App\Services\Fornecedores\Instalacao;
 use App\Services\Fornecedores\LeadService;
+use App\Services\Fornecedores\LeadVinculoService;
+use App\Services\Fornecedores\Provedores\Normalizador;
 use App\Services\Fornecedores\ScoreService;
 use App\Services\Fornecedores\Tempo;
 use Illuminate\Http\Request;
@@ -29,6 +31,7 @@ class LeadController extends Controller
         private LeadService $leads,
         private AtividadeService $atividades,
         private ConfigService $config,
+        private LeadVinculoService $vinculo,
     ) {}
 
     public function index(Request $request)
@@ -48,24 +51,32 @@ class LeadController extends Controller
             'vendedores' => $this->vendedores(),
             'motivos' => (array) $this->config->get('motivos_perda'),
             'diasSemContato' => (int) $this->config->get('dias_sem_contato'),
+            'etiquetas' => self::etiquetasEmUso(),
         ]);
     }
 
     public function show(Lead $lead)
     {
         $usuario = $this->acesso($lead);
-        $lead->load(['empresa', 'responsavel:id,nome']);
+        $lp = Instalacao::lp();
+        $lead->load(array_merge(['empresa', 'responsavel:id,nome'], $lp ? ['etiquetas'] : []));
+        $empresa = $lead->empresa; // null = lead da LP sem CNPJ
 
         return view('fornecedores.leads.show', [
             'lead' => $lead,
             'usuario' => $usuario,
-            'empresa' => $lead->empresa,
+            'empresa' => $empresa,
+            'lp' => $lp,
             'timeline' => $lead->atividades()->with('usuario:id,nome')->orderByDesc('created_at')->orderByDesc('id')->limit(150)->get(),
             'tarefas' => $lead->atividades()->whereNotNull('agendado_para')->whereNull('concluido_em')->orderBy('agendado_para')->get(),
-            'participacoes' => $lead->empresa->participacoes()->with('contratacao')
+            'participacoes' => $empresa ? $empresa->participacoes()->with('contratacao')
                 ->join('forn_contratacoes as c', 'c.id', '=', 'forn_participacoes.contratacao_id')
-                ->select('forn_participacoes.*')->orderByDesc('c.data_publicacao')->limit(12)->get(),
-            'totalParticipacoes' => $lead->empresa->participacoes()->count(),
+                ->select('forn_participacoes.*')->orderByDesc('c.data_publicacao')->limit(12)->get() : collect(),
+            'totalParticipacoes' => $empresa ? $empresa->participacoes()->count() : 0,
+            'inscricoes' => $lp ? $lead->inscricoesLpRecentes()->limit(10)->get() : collect(),
+            'mesclagens' => $lp ? LeadVinculoService::historico($lead) : collect(),
+            'podeVincular' => $lp && $this->vinculo->podeVincular($lead),
+            'conflito' => session('lead_conflito') ? Lead::with('empresa', 'responsavel:id,nome')->find(session('lead_conflito')) : null,
             'motivos' => (array) $this->config->get('motivos_perda'),
             'vendedores' => $usuario->vePorTodos() ? $this->vendedores() : collect(),
         ]);
@@ -149,8 +160,8 @@ class LeadController extends Controller
     {
         $usuario = $this->acesso($lead);
         $lead->load('empresa');
-        $tel = preg_replace('/\D/', '', (string) $request->input('telefone')) ?: $lead->empresa->telefonePrincipal();
-        if (! $tel || ! in_array($tel, $lead->empresa->telefonesValidos(), true)) {
+        $tel = preg_replace('/\D/', '', (string) $request->input('telefone')) ?: $lead->telefonePrincipalDeContato();
+        if (! $tel || ! in_array($tel, $lead->telefonesDeContato(), true)) {
             return back()->with('error', 'Telefone inválido para WhatsApp.');
         }
         try {
@@ -170,23 +181,43 @@ class LeadController extends Controller
             'telefone' => ['nullable', 'string', 'max:20'],
             'telefone2' => ['nullable', 'string', 'max:20'],
             'email' => ['nullable', 'email', 'max:190'],
+            'contato_nome' => ['nullable', 'string', 'max:150'],
+            'contato_whatsapp' => ['nullable', 'string', 'max:20'],
+            'contato_email' => ['nullable', 'email', 'max:190'],
             'valor_potencial' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
-        ], ['email.email' => 'E-mail inválido.']);
+        ], ['email.email' => 'E-mail inválido.', 'contato_email.email' => 'E-mail do contato inválido.']);
+        $invalido = fn () => back()->withInput()->with('error', 'Telefone inválido: use DDD + número (10 ou 11 dígitos).');
 
-        $e = $lead->empresa;
-        foreach (['telefone' => 'telefone_invalido', 'telefone2' => 'telefone2_invalido'] as $campo => $flag) {
-            $novo = \App\Services\Fornecedores\Provedores\Normalizador::telefone($dados[$campo] ?? null);
-            if (($dados[$campo] ?? '') !== '' && ! $novo) {
-                return back()->withInput()->with('error', 'Telefone inválido: use DDD + número (10 ou 11 dígitos).');
+        // Telefones/e-mail da EMPRESA (só existe bloco na tela quando o lead tem empresa).
+        if ($e = $lead->empresa) {
+            foreach (['telefone' => 'telefone_invalido', 'telefone2' => 'telefone2_invalido'] as $campo => $flag) {
+                $novo = Normalizador::telefone($dados[$campo] ?? null);
+                if (($dados[$campo] ?? '') !== '' && ! $novo) {
+                    return $invalido();
+                }
+                if ($novo !== $e->{$campo}) {
+                    $e->{$campo} = $novo;
+                    $e->{$flag} = false;
+                }
             }
-            if ($novo !== $e->{$campo}) {
-                $e->{$campo} = $novo;
-                $e->{$flag} = false;
-            }
+            $e->email = ($dados['email'] ?? null) ? mb_strtolower($dados['email']) : null;
+            $e->save();
         }
-        $e->email = $dados['email'] ? mb_strtolower($dados['email']) : null;
-        $e->save();
-        $lead->forceFill(['valor_potencial' => $dados['valor_potencial'] ?? null])->save();
+
+        // Contato da pessoa (LP). Trocar o WhatsApp desfaz a marca de "inválido".
+        $contato = [];
+        if (Instalacao::lp() && $request->has('contato_whatsapp')) {
+            $whats = Normalizador::telefone($dados['contato_whatsapp'] ?? null);
+            if (($dados['contato_whatsapp'] ?? '') !== '' && ! $whats) {
+                return $invalido();
+            }
+            if ($whats !== $lead->contato_whatsapp) {
+                $contato += ['contato_whatsapp' => $whats, 'contato_whatsapp_invalido' => false];
+            }
+            $contato['contato_nome'] = trim((string) ($dados['contato_nome'] ?? '')) ?: null;
+            $contato['contato_email'] = ($dados['contato_email'] ?? null) ? mb_strtolower($dados['contato_email']) : null;
+        }
+        $lead->forceFill($contato + ['valor_potencial' => $dados['valor_potencial'] ?? null])->save();
         app(ScoreService::class)->recalcular($lead);
 
         return back()->with('success', 'Contato atualizado.');
@@ -282,6 +313,47 @@ class LeadController extends Controller
         return back()->with('success', "Score recalculado em {$n} lead(s).");
     }
 
+    /**
+     * POST /leads/{lead}/vincular-cnpj — lead sem empresa (ou da LP com CNPJ inativo) recebe o CNPJ.
+     * Se já existe lead daquela empresa, volta para a ficha oferecendo mesclar.
+     */
+    public function vincular(Request $request, Lead $lead)
+    {
+        $usuario = $this->acesso($lead);
+        $dados = $request->validate(
+            ['cnpj' => ['required', 'string', 'max:20', new \App\Rules\CnpjValido]],
+            ['cnpj.required' => 'Informe o CNPJ.']
+        );
+        try {
+            $r = $this->vinculo->vincular($lead, $dados['cnpj'], $usuario);
+        } catch (InvalidArgumentException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+        if ($r['status'] === 'existe') {
+            $d = $r['destino'];
+            $msg = $this->vinculo->podeMesclar($lead, $d, $usuario)
+                ? 'Já existe um lead dessa empresa. Confira abaixo e mescle os dois, se for o mesmo contato.'
+                : 'Já existe um lead dessa empresa (responsável: '.($d->responsavel?->nome ?? 'sem responsável').'). Peça a um gestor para mesclar.';
+
+            return back()->with('warning', $msg)->with('lead_conflito', $d->id);
+        }
+
+        return back()->with('success', 'CNPJ vinculado: '.$r['empresa']->nomeExibicao().'.');
+    }
+
+    /** POST /leads/{lead}/mesclar/{destino} — o lead sem empresa entra no lead da empresa (snapshot antes). */
+    public function mesclar(Lead $lead, Lead $destino)
+    {
+        $usuario = $this->acesso($lead);
+        try {
+            $ex = $this->vinculo->mesclar($lead, $destino, $usuario);
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('forn.leads.show', $destino)->with('success', 'Leads mesclados. O histórico da mesclagem (#'.$ex->id.') está no fim da ficha.');
+    }
+
     /** GET /leads/exportar — CSV do filtro atual (gestor/admin). */
     public function exportar(Request $request, ExportacaoService $export)
     {
@@ -297,6 +369,14 @@ class LeadController extends Controller
         abort_unless($usuario->vePorTodos() || (int) $lead->responsavel_id === (int) $usuario->id, 404);
 
         return $usuario;
+    }
+
+    /** Etiquetas existentes (filtro da lista e do kanban). Vazio antes do 007. */
+    public static function etiquetasEmUso()
+    {
+        return Instalacao::lp()
+            ? \App\Models\Fornecedores\LeadEtiqueta::query()->select('etiqueta')->distinct()->orderBy('etiqueta')->pluck('etiqueta')
+            : collect();
     }
 
     private function vendedores()

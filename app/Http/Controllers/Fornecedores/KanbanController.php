@@ -26,7 +26,7 @@ class KanbanController extends Controller
         foreach (array_keys(Lead::ETAPAS) as $etapa) {
             $q = $consulta->filtroLeads($request->merge(['etapa' => $etapa]), $usuario);
             $totais[$etapa] = $q->clone()->count();
-            $colunas[$etapa] = $q->with(['empresa', 'responsavel:id,nome'])
+            $colunas[$etapa] = $q->with(Instalacao::lp() ? ['empresa', 'responsavel:id,nome', 'etiquetas'] : ['empresa', 'responsavel:id,nome'])
                 ->orderByDesc('forn_leads.score')->orderByDesc('forn_leads.id')->limit(self::POR_COLUNA)->get();
         }
         $request->offsetUnset('etapa');
@@ -38,6 +38,7 @@ class KanbanController extends Controller
             'totais' => $totais,
             'motivos' => (array) $config->get('motivos_perda'),
             'vendedores' => $usuario->vePorTodos() ? Usuario::where('ativo', true)->orderBy('nome')->get(['id', 'nome']) : collect(),
+            'etiquetas' => LeadController::etiquetasEmUso(),
         ]);
     }
 }

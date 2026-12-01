@@ -60,7 +60,7 @@ class RotaController extends Controller
 
     public function show(Rota $rota)
     {
-        $rota->load(['vendedor', 'itensEmOrdem.lead.empresa', 'itensEmOrdem.atividade']);
+        $rota->load(array_merge(['vendedor', 'itensEmOrdem.lead.empresa', 'itensEmOrdem.atividade'], Instalacao::lp() ? ['itensEmOrdem.lead.etiquetas'] : []));
         $naRota = $rota->itensEmOrdem->pluck('lead_id')->all();
 
         return view('fornecedores.rotas.show', [

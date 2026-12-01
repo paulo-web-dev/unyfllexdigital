@@ -63,40 +63,90 @@ class RotaService
         $fimDoDia = Tempo::fimDoDiaUtc($data);
         $base = fn () => $this->elegiveis($vendedor->id);
 
+        // 0º pré-inscrições da LP ainda sem contato depois delas (demanda ativa: sempre entram, no topo)
+        $lps = Instalacao::lp() ? $this->pendentesLp($base())->pluck('forn_leads.id')->all() : [];
         // 1º retornos agendados até o fim do dia (atrasados inclusive), mais antigos primeiro
-        $retornos = $base()->whereNotNull('forn_leads.proxima_acao_em')->where('forn_leads.proxima_acao_em', '<', $fimDoDia)
-            ->orderBy('forn_leads.proxima_acao_em')->limit($meta)->pluck('forn_leads.id')->all();
+        $vagasRetorno = max(0, $meta - count($lps));
+        $retornos = $vagasRetorno ? $base()->whereNotIn('forn_leads.id', $lps ?: [0])->whereNotNull('forn_leads.proxima_acao_em')->where('forn_leads.proxima_acao_em', '<', $fimDoDia)
+            ->orderBy('forn_leads.proxima_acao_em')->limit($vagasRetorno)->pluck('forn_leads.id')->all() : [];
         // 2º maior score, 3º sem contato há mais tempo (nunca contatados primeiro)
-        $restante = max(0, $meta - count($retornos));
-        $demais = $restante ? $base()->whereNotIn('forn_leads.id', $retornos ?: [0])
+        $restante = max(0, $meta - count($lps) - count($retornos));
+        $demais = $restante ? $base()->whereNotIn('forn_leads.id', array_merge($lps, $retornos) ?: [0])
             ->orderByDesc('forn_leads.score')
             ->orderByRaw('forn_leads.ultimo_contato_em IS NOT NULL')->orderBy('forn_leads.ultimo_contato_em')
             ->limit($restante)->pluck('forn_leads.id')->all() : [];
 
         $ordem = 0;
-        foreach ([['retorno', $retornos], ['score', $demais]] as [$motivo, $ids]) {
+        foreach ([['lp', $lps], ['retorno', $retornos], ['score', $demais]] as [$motivo, $ids]) {
             foreach ($ids as $id) {
                 RotaItem::create(['rota_id' => $rota->id, 'lead_id' => $id, 'ordem' => ++$ordem, 'status' => 'pendente', 'motivo_inclusao' => $motivo]);
             }
         }
 
         // Leads "novo" que entraram na rota → "em rota"
-        Lead::whereIn('id', array_merge($retornos, $demais))->where('etapa', 'novo')->get()
+        Lead::whereIn('id', array_merge($lps, $retornos, $demais))->where('etapa', 'novo')->get()
             ->each(fn (Lead $l) => $this->leads->mudarEtapa($l, 'em_rota', $autor));
 
         return ['itens' => $ordem, 'status' => 'gerada'];
     }
 
-    /** Leads da carteira do vendedor que podem entrar numa rota. */
+    /**
+     * Leads da carteira do vendedor que podem entrar numa rota: etapa aberta e algum telefone
+     * utilizável (WhatsApp informado na LP ou telefone válido da empresa; ver Lead::telefonesDeContato()).
+     * LEFT JOIN: lead da LP sem empresa entra pelo WhatsApp informado.
+     */
     public function elegiveis(int $vendedorId): Builder
     {
         return Lead::query()->select('forn_leads.*')
-            ->join('forn_empresas as e', 'e.id', '=', 'forn_leads.empresa_id')
+            ->leftJoin('forn_empresas as e', 'e.id', '=', 'forn_leads.empresa_id')
             ->where('forn_leads.responsavel_id', $vendedorId)
             ->whereNotIn('forn_leads.etapa', Lead::ETAPAS_FECHADAS)
-            ->where(fn ($w) => $w
-                ->where(fn ($a) => $a->whereNotNull('e.telefone')->where('e.telefone', '<>', '')->where('e.telefone_invalido', false))
-                ->orWhere(fn ($b) => $b->whereNotNull('e.telefone2')->where('e.telefone2', '<>', '')->where('e.telefone2_invalido', false)));
+            ->where(ConsultaService::condicaoTelefoneValido());
+    }
+
+    /** Pré-inscrições da LP sem contato registrado depois delas (mais antigas primeiro). */
+    private function pendentesLp(Builder $q): Builder
+    {
+        return $q->whereNotNull('forn_leads.lp_inscrito_em')
+            ->where(fn ($w) => $w->whereNull('forn_leads.ultimo_contato_em')->orWhereColumn('forn_leads.ultimo_contato_em', '<', 'forn_leads.lp_inscrito_em'))
+            ->orderBy('forn_leads.lp_inscrito_em')->orderBy('forn_leads.id');
+    }
+
+    /**
+     * Pré-inscrição da LP: se o responsável já tem rota HOJE (rascunho, liberada ou concluída), o lead
+     * entra na posição 1 (os demais descem). Rota concluída volta a "liberada". Sem rota hoje: nada
+     * aqui; ele entra no topo quando a rota for gerada (faixa "lp" em gerarPara).
+     * Retorna o item criado/movido, ou null.
+     */
+    public function colocarNoTopo(Lead $lead): ?RotaItem
+    {
+        if (! $lead->responsavel_id || in_array($lead->etapa, Lead::ETAPAS_FECHADAS, true)) {
+            return null;
+        }
+        $rota = Rota::where('vendedor_id', $lead->responsavel_id)->whereDate('data', Tempo::hoje())->first();
+        if (! $rota || ! $this->elegiveis($lead->responsavel_id)->where('forn_leads.id', $lead->id)->exists()) {
+            return null;
+        }
+
+        $item = $rota->itens()->where('lead_id', $lead->id)->first();
+        if ($item && $item->status !== 'pendente') {
+            return null; // já trabalhado hoje: a tarefa da agenda cobre o novo retorno, sem mexer no progresso
+        }
+
+        return DB::transaction(function () use ($rota, $lead, $item) {
+            $rota->itens()->when($item, fn ($q) => $q->where('id', '<>', $item->id))->increment('ordem');
+            $item ??= new RotaItem(['rota_id' => $rota->id, 'lead_id' => $lead->id, 'status' => 'pendente']);
+            $item->forceFill(['ordem' => 1, 'motivo_inclusao' => 'lp'])->save();
+
+            if ($rota->status === Rota::CONCLUIDA) {
+                $rota->forceFill(['status' => Rota::ABERTA])->save();
+            }
+            if ($lead->etapa === 'novo') {
+                $this->leads->mudarEtapa($lead, 'em_rota', null);
+            }
+
+            return $item;
+        });
     }
 
     public function adicionar(Rota $rota, Lead $lead): RotaItem

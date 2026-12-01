@@ -1,12 +1,14 @@
 @extends('layouts.fornecedores')
-@section('title', $empresa->nomeExibicao())
+@section('title', $lead->nome_exibido)
 @php
     use App\Models\Fornecedores\Lead;
     use App\Services\Fornecedores\Formatador as F;
     use App\Services\Fornecedores\Tempo;
-    $telefones = $empresa->telefonesValidos();
+    // Lead da LP pode não ter empresa ($empresa null): telefones = WhatsApp informado + empresa.
+    $telefones = $lead->telefonesDeContato();
     $fechado = in_array($lead->etapa, Lead::ETAPAS_FECHADAS, true);
     $icones = ['ligacao' => 'phone', 'whatsapp' => 'message-circle', 'email' => 'mail', 'nota' => 'sticky-note', 'mudanca_etapa' => 'git-commit-horizontal', 'tarefa' => 'calendar-clock'];
+    $emailContato = $lead->contato_email ?: $empresa?->email;
 @endphp
 
 @section('content')
@@ -14,17 +16,23 @@
         <div class="fx-lead-head">
             @include('fornecedores._partials.score', ['score' => $lead->score, 'motivo' => $lead->motivo_score])
             <div>
-                <div class="fx-eyebrow"><a href="{{ route('forn.leads.index') }}" class="text-decoration-none">Leads</a> · <span class="fx-mono">{{ $empresa->cnpjFormatado() }}</span></div>
-                <h1>{{ $empresa->nomeExibicao() }}</h1>
+                <div class="fx-eyebrow"><a href="{{ route('forn.leads.index') }}" class="text-decoration-none">Leads</a> · <span class="fx-mono">{{ $empresa ? $empresa->cnpjFormatado() : 'sem CNPJ' }}</span>@if ($lp && $lead->origem) · origem {{ $lead->origemLabel() }}@endif</div>
+                <h1>{{ $lead->nome_exibido }}</h1>
                 <p class="d-flex gap-2 align-items-center flex-wrap mb-0">
                     @include('fornecedores._partials.etapa', ['etapa' => $lead->etapa])
-                    @include('fornecedores._partials.selos', ['empresa' => $empresa])
-                    <span>{{ $empresa->razao_social }}</span>
+                    @include('fornecedores._partials.etiquetas', ['lead' => $lead])
+                    @if ($empresa)
+                        <span>{{ $empresa->razao_social }}@if ($empresa->razao_social_provisoria) <span class="small fx-muted">(nome informado na LP, aguardando a Receita)</span>@endif</span>
+                    @elseif ($lead->contato_nome && $lead->contato_nome !== $lead->nome_exibido)
+                        <span>{{ $lead->contato_nome }}</span>
+                    @endif
                 </p>
             </div>
         </div>
         <div class="fx-actions">
-            <a href="{{ route('forn.empresas.show', $empresa) }}" class="btn btn-outline-gold"><i data-lucide="building-2"></i> Empresa</a>
+            @if ($empresa)
+                <a href="{{ route('forn.empresas.show', $empresa) }}" class="btn btn-outline-gold"><i data-lucide="building-2"></i> Empresa</a>
+            @endif
             @if ($lead->etapa === 'perdido' && $usuario->vePorTodos())
                 <form method="POST" action="{{ route('forn.leads.reabrir', $lead) }}">
                     @csrf
@@ -39,16 +47,27 @@
     @elseif ($lead->etapa === 'perdido')
         <div class="fx-alert fx-alert--danger"><i data-lucide="x-circle"></i><div><strong>Perdido</strong>{{ $lead->motivo_perda ? ': '.$lead->motivo_perda : '' }}.{{ $usuario->vePorTodos() ? ' Use "Reabrir lead" para voltar a trabalhar.' : '' }}</div></div>
     @endif
+    @if ($lead->alertaCnpjInativo())
+        <div class="fx-alert fx-alert--warning" data-fx-alerta-cnpj><i data-lucide="alert-triangle"></i><div><strong>CNPJ informado está inativo</strong> na Receita ({{ $empresa->situacao_cadastral }}). A pessoa pediu contato pela LP, então o lead não foi marcado como perdido. Confirme o CNPJ com o contato; se for outro, informe abaixo.</div></div>
+    @endif
+
+    @if ($podeVincular)
+        @include('fornecedores._partials.vincular-cnpj', ['lead' => $lead, 'conflito' => $conflito, 'usuario' => $usuario, 'empresa' => $empresa])
+    @endif
 
     <div class="row g-3">
         {{-- Coluna lateral --}}
         <div class="col-lg-4 order-lg-1 order-2">
             <div class="fx-card mb-3">
-                <div class="fx-card__head"><h2>Contato</h2>@if ($empresa->email)<a href="mailto:{{ $empresa->email }}" class="small">e-mail</a>@endif</div>
+                <div class="fx-card__head"><h2>Contato</h2>@if ($emailContato)<a href="mailto:{{ $emailContato }}" class="small">e-mail</a>@endif</div>
                 <div class="fx-card__body">
+                    @if ($lead->contato_nome)
+                        <div class="small fw-semibold mb-1"><i data-lucide="user" style="width:14px;height:14px"></i> {{ $lead->contato_nome }}</div>
+                    @endif
                     @forelse ($telefones as $t)
                         <div class="fx-contato-linha">
                             <a class="fx-tel" href="tel:+55{{ $t }}"><i data-lucide="phone" style="width:16px;height:16px"></i> {{ F::telefone($t) }}</a>
+                            @if ($lead->contato_whatsapp)<span class="small fx-muted">{{ $lead->origemTelefone($t) }}</span>@endif
                             @if ($lead->podeWhatsapp())
                                 <form method="POST" action="{{ route('forn.leads.whatsapp', $lead) }}" target="_blank">
                                     @csrf <input type="hidden" name="telefone" value="{{ $t }}">
@@ -57,23 +76,39 @@
                             @endif
                         </div>
                     @empty
-                        <p class="fx-muted mb-2">Sem telefone válido.@if ($empresa->enriquecimento_status !== 'ok') O enriquecimento ainda não trouxe contato.@endif</p>
+                        <p class="fx-muted mb-2">Sem telefone válido.@if ($empresa && $empresa->enriquecimento_status !== 'ok') O enriquecimento ainda não trouxe contato.@endif</p>
                     @endforelse
-                    @foreach (array_filter([$empresa->telefone_invalido ? $empresa->telefone : null, $empresa->telefone2_invalido ? $empresa->telefone2 : null]) as $inv)
+                    @foreach (array_filter([
+                        $lead->contato_whatsapp_invalido ? $lead->contato_whatsapp : null,
+                        $empresa?->telefone_invalido ? $empresa->telefone : null,
+                        $empresa?->telefone2_invalido ? $empresa->telefone2 : null,
+                    ]) as $inv)
                         <div class="small fx-muted"><s>{{ F::telefone($inv) }}</s> marcado como inválido</div>
                     @endforeach
                     @if ($telefones && ! $lead->podeWhatsapp() && $lead->etapa !== 'opt_out')
                         <p class="small fx-muted mt-2 mb-0"><i data-lucide="info" style="width:14px;height:14px"></i> O WhatsApp é liberado depois de uma ligação atendida (regra de opt-in da Meta).</p>
+                    @elseif ($lead->lp_inscrito_em && $lead->etapa !== 'opt_out' && ! $lead->primeiro_atendimento_em)
+                        <p class="small fx-muted mt-2 mb-0"><i data-lucide="info" style="width:14px;height:14px"></i> WhatsApp liberado: a pessoa pediu contato pelo WhatsApp na pré-inscrição (consentimento registrado).</p>
                     @endif
-                    @if ($empresa->email)<div class="mt-2 small"><i data-lucide="mail" style="width:14px;height:14px"></i> <a href="mailto:{{ $empresa->email }}">{{ $empresa->email }}</a></div>@endif
+                    @if ($lead->contato_email)<div class="mt-2 small"><i data-lucide="mail" style="width:14px;height:14px"></i> <a href="mailto:{{ $lead->contato_email }}">{{ $lead->contato_email }}</a> <span class="fx-muted">(contato)</span></div>@endif
+                    @if ($empresa?->email)<div class="mt-2 small"><i data-lucide="mail" style="width:14px;height:14px"></i> <a href="mailto:{{ $empresa->email }}">{{ $empresa->email }}</a>@if ($lead->contato_email) <span class="fx-muted">(empresa)</span>@endif</div>@endif
 
                     <details class="mt-3">
                         <summary class="small fw-semibold" style="cursor:pointer">Editar contato e valor potencial</summary>
                         <form method="POST" action="{{ route('forn.leads.contato', $lead) }}" class="mt-2">
                             @csrf @method('PUT')
-                            <div class="mb-2"><label class="form-label small" for="c-t1">Telefone</label><input id="c-t1" name="telefone" class="form-control form-control-sm" value="{{ old('telefone', $empresa->telefone) }}" placeholder="(41) 3333-4444"></div>
-                            <div class="mb-2"><label class="form-label small" for="c-t2">Telefone 2</label><input id="c-t2" name="telefone2" class="form-control form-control-sm" value="{{ old('telefone2', $empresa->telefone2) }}"></div>
-                            <div class="mb-2"><label class="form-label small" for="c-em">E-mail</label><input id="c-em" type="email" name="email" class="form-control form-control-sm" value="{{ old('email', $empresa->email) }}"></div>
+                            @if ($lp && ($lead->origem === 'lp' || $lead->contato_whatsapp || ! $empresa))
+                                <div class="small fw-semibold fx-muted mb-1">Contato (pessoa)</div>
+                                <div class="mb-2"><label class="form-label small" for="c-cn">Nome</label><input id="c-cn" name="contato_nome" class="form-control form-control-sm" value="{{ old('contato_nome', $lead->contato_nome) }}" maxlength="150"></div>
+                                <div class="mb-2"><label class="form-label small" for="c-cw">WhatsApp</label><input id="c-cw" name="contato_whatsapp" class="form-control form-control-sm" value="{{ old('contato_whatsapp', $lead->contato_whatsapp) }}" placeholder="(41) 99999-9999"></div>
+                                <div class="mb-2"><label class="form-label small" for="c-ce">E-mail</label><input id="c-ce" type="email" name="contato_email" class="form-control form-control-sm" value="{{ old('contato_email', $lead->contato_email) }}"></div>
+                            @endif
+                            @if ($empresa)
+                                <div class="small fw-semibold fx-muted mb-1">Empresa</div>
+                                <div class="mb-2"><label class="form-label small" for="c-t1">Telefone</label><input id="c-t1" name="telefone" class="form-control form-control-sm" value="{{ old('telefone', $empresa->telefone) }}" placeholder="(41) 3333-4444"></div>
+                                <div class="mb-2"><label class="form-label small" for="c-t2">Telefone 2</label><input id="c-t2" name="telefone2" class="form-control form-control-sm" value="{{ old('telefone2', $empresa->telefone2) }}"></div>
+                                <div class="mb-2"><label class="form-label small" for="c-em">E-mail</label><input id="c-em" type="email" name="email" class="form-control form-control-sm" value="{{ old('email', $empresa->email) }}"></div>
+                            @endif
                             <div class="mb-2"><label class="form-label small" for="c-vp">Valor potencial (R$)</label><input id="c-vp" type="number" step="0.01" min="0" name="valor_potencial" class="form-control form-control-sm" value="{{ old('valor_potencial', $lead->valor_potencial) }}"></div>
                             <button class="btn btn-sm btn-ink">Salvar</button>
                         </form>
@@ -86,6 +121,12 @@
                 <div class="fx-card__body">
                     <dl class="fx-dl mb-3">
                         <dt>Responsável</dt><dd>{{ $lead->responsavel->nome ?? 'Sem responsável' }}</dd>
+                        @if ($lp)
+                            <dt>Origem</dt><dd>{{ $lead->origemLabel() }}</dd>
+                            @if ($lead->plano_interesse)
+                                <dt>Plano de interesse</dt><dd>{{ config("lp_sejafornecedor.planos.{$lead->plano_interesse}.rotulo", $lead->plano_interesse) }}</dd>
+                            @endif
+                        @endif
                         <dt>Próxima ação</dt><dd class="{{ $lead->proxima_acao_em && $lead->proxima_acao_em->lt(now()) ? 'fx-vencida' : '' }}">{{ F::dataHora($lead->proxima_acao_em) }}</dd>
                         <dt>Último contato</dt><dd>{{ F::dataHora($lead->ultimo_contato_em, 'nunca') }}</dd>
                         <dt>Valor potencial</dt><dd>{{ F::moeda($lead->valor_potencial) }}</dd>
@@ -132,27 +173,45 @@
                 </div>
             </div>
 
-            <div class="fx-card">
-                <div class="fx-card__head"><h2>Empresa</h2></div>
-                <div class="fx-card__body">
-                    <dl class="fx-dl">
-                        <dt>Situação</dt><dd>{{ $empresa->situacao_cadastral ?: '—' }}</dd>
-                        <dt>CNAE</dt><dd>{{ $empresa->cnae_principal ?: '—' }}@if ($empresa->cnae_descricao)<div class="small fx-muted">{{ $empresa->cnae_descricao }}</div>@endif</dd>
-                        <dt>Porte</dt><dd>{{ $empresa->porte ?: '—' }}</dd>
-                        <dt>Local</dt><dd>{{ $empresa->municipio ? $empresa->municipio.'/'.$empresa->uf : ($empresa->uf ?: '—') }}</dd>
-                        <dt>Abertura</dt><dd>{{ F::data($empresa->data_abertura) }}</dd>
-                    </dl>
+            @if ($empresa)
+                <div class="fx-card">
+                    <div class="fx-card__head"><h2>Empresa</h2></div>
+                    <div class="fx-card__body">
+                        <dl class="fx-dl">
+                            <dt>Situação</dt><dd>{{ $empresa->situacao_cadastral ?: '—' }}</dd>
+                            <dt>CNAE</dt><dd>{{ $empresa->cnae_principal ?: '—' }}@if ($empresa->cnae_descricao)<div class="small fx-muted">{{ $empresa->cnae_descricao }}</div>@endif</dd>
+                            <dt>Porte</dt><dd>{{ $empresa->porte ?: '—' }}</dd>
+                            <dt>Local</dt><dd>{{ $empresa->municipio ? $empresa->municipio.'/'.$empresa->uf : ($empresa->uf ?: '—') }}</dd>
+                            <dt>Abertura</dt><dd>{{ F::data($empresa->data_abertura) }}</dd>
+                            <dt>Enriquecimento</dt><dd>@include('fornecedores._partials.enriquecimento', ['empresa' => $empresa])</dd>
+                        </dl>
+                    </div>
                 </div>
-            </div>
+            @else
+                <div class="fx-card">
+                    <div class="fx-card__head"><h2>Empresa</h2></div>
+                    <div class="fx-card__body">
+                        <dl class="fx-dl mb-2">
+                            <dt>Informada</dt><dd>{{ $lead->empresa_nome_informada ?: '—' }}</dd>
+                            <dt>Cidade</dt><dd>{{ $lead->cidade_informada ?: '—' }}</dd>
+                            <dt>Vende</dt><dd>{{ $lead->segmento_informado ?: '—' }}</dd>
+                        </dl>
+                        <p class="small fx-muted mb-0">Sem CNPJ informado: participações em licitações e dados da Receita aparecem depois de vincular o CNPJ.</p>
+                    </div>
+                </div>
+            @endif
         </div>
 
         {{-- Coluna principal --}}
         <div class="col-lg-8 order-lg-2 order-1">
+            @if ($inscricoes->isNotEmpty())
+                @include('fornecedores._partials.lp-inscricao', ['inscricoes' => $inscricoes])
+            @endif
             @unless ($lead->etapa === 'opt_out')
                 <div class="fx-card mb-3">
                     <div class="fx-card__head"><h2>Registrar ligação</h2><small>o resultado ajusta a etapa automaticamente</small></div>
                     <div class="fx-card__body">
-                        @include('fornecedores._partials.registro-contato', ['action' => route('forn.leads.atividades', $lead), 'empresa' => $empresa])
+                        @include('fornecedores._partials.registro-contato', ['action' => route('forn.leads.atividades', $lead), 'lead' => $lead])
                         <details class="mt-3">
                             <summary class="small fw-semibold" style="cursor:pointer">Nota ou tarefa sem ligação</summary>
                             <form method="POST" action="{{ route('forn.leads.atividades', $lead) }}" class="row g-2 mt-1">
@@ -213,6 +272,7 @@
                 @endif
             </div>
 
+            @if ($empresa)
             <div class="fx-card">
                 <div class="fx-card__head"><h2>Participações em licitações</h2><small>{{ $totalParticipacoes }} no total</small></div>
                 @if ($participacoes->isEmpty())
@@ -235,6 +295,11 @@
                     </div>
                 @endif
             </div>
+            @endif
+
+            @if ($mesclagens->isNotEmpty())
+                @include('fornecedores._partials.mesclagens', ['mesclagens' => $mesclagens, 'usuario' => $usuario])
+            @endif
         </div>
     </div>
 @endsection

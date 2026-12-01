@@ -57,7 +57,7 @@ class MinhaRotaController extends Controller
             return back()->withInput()->with('error', $e->getMessage());
         }
 
-        return redirect()->route('forn.rotas.minha')->with('success', $item->lead->empresa->nomeExibicao().': '.$at->resultadoLabel().'. Próximo!');
+        return redirect()->route('forn.rotas.minha')->with('success', $item->lead->nome_exibido.': '.$at->resultadoLabel().'. Próximo!');
     }
 
     public function pular(RotaItem $item)
@@ -91,7 +91,11 @@ class MinhaRotaController extends Controller
 
     private function resumoParticipacoes(RotaItem $item): array
     {
-        $p = $item->lead->empresa->participacoes()->selectRaw('situacao, COUNT(*) as n')->groupBy('situacao')->pluck('n', 'situacao');
+        $empresa = $item->lead->empresa; // lead da LP pode não ter empresa
+        if (! $empresa) {
+            return ['total' => 0, 'venceu' => 0, 'perdeu' => 0];
+        }
+        $p = $empresa->participacoes()->selectRaw('situacao, COUNT(*) as n')->groupBy('situacao')->pluck('n', 'situacao');
 
         return ['total' => (int) $p->sum(), 'venceu' => (int) ($p['vencedor'] ?? 0), 'perdeu' => (int) (($p['classificado'] ?? 0) + ($p['inabilitado'] ?? 0) + ($p['desclassificado'] ?? 0))];
     }

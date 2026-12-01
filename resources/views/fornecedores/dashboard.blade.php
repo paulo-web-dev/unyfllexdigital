@@ -30,6 +30,22 @@
         @include('fornecedores._partials.nao-instalado', ['arquivo' => '004_fase2.sql'])
     @endif
 
+    @if (! empty($lp))
+        @if ($lp['responsavel_problema'])
+            <div class="fx-alert fx-alert--danger" data-fx-alerta-lp><i data-lucide="user-x"></i><div>
+                <strong>Pré-inscrições da LP sem responsável:</strong> {{ $lp['responsavel_problema'] }}
+                Cadastre o vendedor em @if ($usuario->isAdmin())<a href="{{ route('forn.usuarios.index') }}">Usuários</a>@else Usuários (admin)@endif com o e-mail de <code>LP_SEJAFORNECEDOR_RESPONSAVEL_EMAIL</code> (e rode <code>config:cache</code> se trocar o e-mail).
+                @if ($lp['sem_responsavel'])<a href="{{ route('forn.leads.index', ['origem' => 'lp', 'vendedor' => 'sem', 'etapa' => 'abertos']) }}">{{ $lp['sem_responsavel'] }} lead(s) da LP sem responsável</a>.@endif
+            </div></div>
+        @endif
+        @if ($lp['erros_7d'])
+            <div class="fx-alert fx-alert--warning"><i data-lucide="alert-triangle"></i><div>
+                <strong>{{ $lp['erros_7d'] }} pré-inscrição(ões) da LP</strong> com erro ao criar o lead nos últimos 7 dias (os dados estão guardados).
+                <a href="{{ route('forn.execucoes.index', ['tipo' => 'lp', 'status' => 'erro']) }}">Ver execuções</a>.
+            </div></div>
+        @endif
+    @endif
+
     @if ($crm)
         {{-- ===================== CRM ===================== --}}
         <div class="row g-3 mb-3">

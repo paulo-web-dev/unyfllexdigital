@@ -37,8 +37,8 @@
                                     </div>
                                 @endforeach
                             </div>
-                            <p class="small fx-muted mt-3 mb-0">CNPJ com situação diferente de ATIVA tem score 0. A soma máxima possível com estes pesos é
-                                <strong>{{ $pesos['perdeu'] + $pesos['venceu'] + $pesos['participacao_12m_max'] + $pesos['porte_me_epp'] + max($pesos['sede_municipio'], $pesos['sede_uf']) + $pesos['telefone'] + $pesos['recente_60d'] + ($pesos['perdeu_recente_ata'] ?? 0) }}</strong>; o score final é limitado a 100.</p>
+                            <p class="small fx-muted mt-3 mb-0">CNPJ com situação diferente de ATIVA tem score 0 (exceto lead da LP, que mantém o score e mostra um alerta). A soma máxima possível com estes pesos é
+                                <strong>{{ $pesos['perdeu'] + $pesos['venceu'] + $pesos['participacao_12m_max'] + $pesos['porte_me_epp'] + max($pesos['sede_municipio'], $pesos['sede_uf']) + $pesos['telefone'] + $pesos['recente_60d'] + ($pesos['perdeu_recente_ata'] ?? 0) + ($pesos['origem_lp'] ?? 0) }}</strong>; o score final é limitado a 100.</p>
                         </div>
                     </div>
 
@@ -57,8 +57,12 @@
                                     <input id="sede_codigo_ibge" name="sede_codigo_ibge" value="{{ old('sede_codigo_ibge', $c['sede_codigo_ibge']) }}" maxlength="7" inputmode="numeric" class="form-control form-control-sm fx-mono @error('sede_codigo_ibge') is-invalid @enderror">
                                     @error('sede_codigo_ibge')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                 </div>
+                                <div class="col-12 col-md-4">
+                                    <label class="form-label small" for="sede_municipio_nome">Nome do município</label>
+                                    <input id="sede_municipio_nome" name="sede_municipio_nome" value="{{ old('sede_municipio_nome', $c['sede_municipio_nome'] ?? 'Curitiba') }}" maxlength="120" class="form-control form-control-sm">
+                                </div>
                             </div>
-                            <p class="small fx-muted mt-2 mb-0">Usa a cidade da empresa vinda do enriquecimento; sem enriquecimento, a localidade do fornecedor informada pelo PNCP.</p>
+                            <p class="small fx-muted mt-2 mb-0">Usa a cidade da empresa vinda do enriquecimento; sem enriquecimento, a localidade do fornecedor informada pelo PNCP. Lead da LP sem CNPJ: compara a cidade digitada com o nome do município.</p>
                         </div>
                     </div>
 

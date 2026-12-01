@@ -5,7 +5,7 @@ namespace App\Models\Fornecedores;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Item da rota: um lead a ligar. motivo_inclusao: retorno | score | antigo | manual. */
+/** Item da rota: um lead a ligar. motivo_inclusao: lp | retorno | score | antigo | manual. */
 class RotaItem extends Model
 {
     protected $table = 'forn_rota_itens';

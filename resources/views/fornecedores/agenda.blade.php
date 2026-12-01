@@ -52,8 +52,8 @@
                                                 <strong class="{{ $titulo === 'Atrasados' ? 'fx-vencida' : '' }}">{{ F::quando($t->agendado_para) }}</strong>
                                                 <form method="POST" action="{{ route('forn.atividades.concluir', $t) }}">@csrf<button class="btn btn-sm btn-ghost" title="Concluir" aria-label="Concluir"><i data-lucide="check"></i></button></form>
                                             </div>
-                                            <a href="{{ route('forn.leads.show', $t->lead) }}" class="fw-semibold text-decoration-none">{{ $t->lead->empresa->nomeExibicao() }}</a>
-                                            @if ($tel = $t->lead->empresa->telefonePrincipal())
+                                            <a href="{{ route('forn.leads.show', $t->lead) }}" class="fw-semibold text-decoration-none">{{ $t->lead->nome_exibido }}</a>
+                                            @if ($tel = $t->lead->telefonePrincipalDeContato())
                                                 · <a href="tel:+55{{ $tel }}" class="small">{{ F::telefone($tel) }}</a>
                                             @endif
                                             @if ($t->descricao)<div class="fx-tl__texto small">{{ \Illuminate\Support\Str::limit($t->descricao, 160) }}</div>@endif

@@ -8,6 +8,7 @@ use App\Models\Fornecedores\Empresa;
 use App\Models\Fornecedores\Execucao;
 use App\Models\Fornecedores\Lead;
 use App\Models\Fornecedores\LeadAtividade;
+use App\Models\Fornecedores\LpInscricao;
 use App\Models\Fornecedores\Participacao;
 use App\Models\Fornecedores\Usuario;
 use Illuminate\Support\Facades\Log;
@@ -67,6 +68,14 @@ class DashboardService
                 $dados['crm'] = $this->crm($usuario);
             } catch (Throwable $e) {
                 Log::warning('[fornecedores] dashboard (crm): '.$e->getMessage());
+            }
+        }
+        $dados['lp'] = null;
+        if ($usuario->vePorTodos() && Instalacao::lp()) {
+            try {
+                $dados['lp'] = $this->lp();
+            } catch (Throwable $e) {
+                Log::warning('[fornecedores] dashboard (lp): '.$e->getMessage());
             }
         }
 
@@ -138,6 +147,22 @@ class DashboardService
             'matriculados_mes' => $leads()->where('etapa', 'matriculado')->where('etapa_alterada_em', '>=', $mesIni)->count(),
             'enriquecimento_pendente' => $todos ? $this->enriquecimento->contarPendentes() : null,
             'sem_responsavel' => $todos ? Lead::abertos()->whereNull('responsavel_id')->count() : null,
+        ];
+    }
+
+    /**
+     * LP "Seja Fornecedor" (admin/gestor): alerta quando o responsável configurado não existe ou está
+     * inativo (checado na hora) e quando há pré-inscrições com erro no CRM nos últimos 7 dias.
+     */
+    private function lp(): array
+    {
+        $inicioHoje = Tempo::inicioDoDiaUtc();
+
+        return [
+            'responsavel_problema' => LpInscricaoService::situacaoResponsavel(),
+            'erros_7d' => LpInscricao::where('status', LpInscricao::ERRO)->where('created_at', '>=', now()->subDays(7))->count(),
+            'hoje' => LpInscricao::where('created_at', '>=', $inicioHoje)->count(),
+            'sem_responsavel' => Lead::where('origem', 'lp')->abertos()->whereNull('responsavel_id')->count(),
         ];
     }
 

@@ -20,6 +20,7 @@ php tests/fornecedores/rodar.php --banco=sqlite       # rápido, sem servidor My
 php tests/fornecedores/rodar.php --suite=fase2 --etapas=enriquecimento,leads
 php tests/fornecedores/rodar.php --suite=fase3        # atas com IA (PNCP, n8n e Claude simulados)
 php tests/fornecedores/rodar.php --suite=fase3b       # filtros/limites das atas, lead de perdedor, buscas recorrentes
+php tests/fornecedores/rodar.php --suite=lp           # LP "Seja Fornecedor": pré-inscrição → CRM, lead sem empresa em todas as telas
 php tests/fornecedores/rodar.php --suite=n8n          # só a simulação dos workflows
 ```
 
@@ -49,7 +50,7 @@ Validação feita em 27/11/2026: com o bug da rota reintroduzido de propósito, 
 | Opção | Valores | Padrão |
 |---|---|---|
 | `--banco` | `ambos`, `sqlite`, `isolado` | `ambos` |
-| `--suite` | `todas`, `fase1`, `fase2`, `fase3`, `fase3b`, `n8n` | `todas` |
+| `--suite` | `todas`, `fase1`, `fase2`, `fase3`, `fase3b`, `lp`, `n8n` | `todas` |
 | `--etapas` | etapas da Fase 2, na ordem: `enriquecimento,leads,rotas,agenda,dashboard`. Há também `visual`, que só monta um cenário para inspeção | todas |
 | `--mysql-bin` | pasta do `mysqld` (nesta máquina: `C:\Users\paulo\mysql-8.4\mysql-8.4.13.1-winx64\bin`) | `$FORN_TESTE_MYSQL_BIN`, depois `C:\xampp\mysql\bin`, depois o PATH |
 
@@ -119,6 +120,7 @@ tests/fornecedores/
   fase2/*.php          enriquecimento, leads (ficha/kanban), rotas, agenda, dashboard, visual
   fase3.php            Fase 3: fila de atas, anexos, documento + IA, revisão, falhas, integrações
   fase3b.php           Fase 3B: filtro/zip/sistemas a pular, limites diários, automático, perdedor recente, retorno, recorrentes
+  lp.php               LP "Seja Fornecedor" (007): página, validação, honeypot, limite, dedup, opt-out, responsável, rota, score, WhatsApp, telas sem empresa, exportação, vínculo e mesclagem
   n8n/simular.mjs      simulação dos workflows n8n
 ```
 

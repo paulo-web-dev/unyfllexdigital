@@ -38,6 +38,13 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(30)->by('forn-n8n-ip:'.$request->ip());
         });
 
+        // POST da pré-inscrição da LP "Seja Fornecedor": 5 envios por minuto por IP.
+        RateLimiter::for('lp-sejafornecedor', function (Request $request) {
+            return Limit::perMinute((int) config('lp_sejafornecedor.limite_por_minuto', 5))
+                ->by('lp-sejafornecedor:'.$request->ip())
+                ->response(fn (Request $request, array $headers) => response()->view('lp.sejafornecedor.limite', [], 429, $headers));
+        });
+
         $this->routes(function () {
             Route::middleware('api')
                 ->prefix('api')

@@ -22,7 +22,7 @@
     @else
         <form method="GET" class="fx-card fx-filters mb-3" style="border-radius:var(--forn-radius)">
             <div style="flex:2 1 200px">
-                <label class="form-label" for="q">Empresa ou CNPJ</label>
+                <label class="form-label" for="q">Empresa, CNPJ ou contato</label>
                 <input type="search" id="q" name="q" value="{{ request('q') }}" class="form-control">
             </div>
             @if ($usuario->vePorTodos())
@@ -39,6 +39,24 @@
                 <label class="form-label" for="score_min">Score ≥</label>
                 <input type="number" id="score_min" name="score_min" value="{{ request('score_min') }}" min="0" max="100" class="form-control">
             </div>
+            @if (! empty($etiquetas) && $etiquetas->isNotEmpty())
+                <div>
+                    <label class="form-label" for="etiqueta">Etiqueta</label>
+                    <select id="etiqueta" name="etiqueta" class="form-select">
+                        <option value="">Todas</option>
+                        @foreach ($etiquetas as $et)<option value="{{ $et }}" @selected(request('etiqueta') === $et)>{{ $et }}</option>@endforeach
+                    </select>
+                </div>
+            @endif
+            @if (\App\Services\Fornecedores\Instalacao::lp())
+                <div>
+                    <label class="form-label" for="origem">Origem</label>
+                    <select id="origem" name="origem" class="form-select">
+                        <option value="">Todas</option>
+                        @foreach (\App\Models\Fornecedores\Lead::ORIGENS as $k => $r)<option value="{{ $k }}" @selected(request('origem') === $k)>{{ $r }}</option>@endforeach
+                    </select>
+                </div>
+            @endif
             <button class="btn btn-ink"><i data-lucide="search"></i> Filtrar</button>
         </form>
 
@@ -55,15 +73,15 @@
                                 <div class="d-flex gap-2 align-items-start">
                                     @include('fornecedores._partials.score', ['score' => $l->score, 'motivo' => $l->motivo_score])
                                     <div style="min-width:0">
-                                        <a href="{{ route('forn.leads.show', $l) }}" class="fx-kcard__nome">{{ $l->empresa->nomeExibicao() }}</a>
+                                        <a href="{{ route('forn.leads.show', $l) }}" class="fx-kcard__nome">{{ $l->nome_exibido }}</a>
                                         <div class="fx-kcard__meta">
-                                            @include('fornecedores._partials.selos', ['empresa' => $l->empresa])
-                                            {{ $l->empresa->municipio ? $l->empresa->municipio.'/'.$l->empresa->uf : '' }}
+                                            @include('fornecedores._partials.etiquetas', ['lead' => $l])
+                                            {{ $l->cidade_exibida }}
                                         </div>
                                     </div>
                                 </div>
                                 <div class="fx-kcard__rodape">
-                                    <span>@if ($t = $l->empresa->telefonePrincipal())<i data-lucide="phone" style="width:12px;height:12px"></i> {{ F::telefone($t) }}@else <span class="fx-muted">sem telefone</span>@endif</span>
+                                    <span>@if ($t = $l->telefonePrincipalDeContato())<i data-lucide="phone" style="width:12px;height:12px"></i> {{ F::telefone($t) }}@else <span class="fx-muted">sem telefone</span>@endif</span>
                                     @if ($l->proxima_acao_em)<span class="{{ $l->proxima_acao_em->lt(now()) ? 'fx-vencida' : '' }}" title="Próxima ação">{{ F::quando($l->proxima_acao_em) }}</span>@endif
                                     @if ($usuario->vePorTodos())<span class="fx-kcard__resp" title="{{ $l->responsavel->nome ?? 'Sem responsável' }}">{{ $l->responsavel ? mb_strtoupper(mb_substr($l->responsavel->nome, 0, 2)) : '—' }}</span>@endif
                                 </div>

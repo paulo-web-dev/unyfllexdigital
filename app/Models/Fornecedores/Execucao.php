@@ -10,11 +10,11 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Execucao extends Model
 {
-    public const TIPOS = ['n8n', 'ia', 'pncp', 'import', 'enriquecimento', 'crm', 'atas'];
+    public const TIPOS = ['n8n', 'ia', 'pncp', 'import', 'enriquecimento', 'crm', 'atas', 'lp'];
 
     public const TIPOS_ROTULOS = [
         'n8n' => 'n8n', 'ia' => 'IA', 'pncp' => 'PNCP', 'import' => 'Importação',
-        'enriquecimento' => 'Enriquecimento', 'crm' => 'CRM', 'atas' => 'Atas',
+        'enriquecimento' => 'Enriquecimento', 'crm' => 'CRM', 'atas' => 'Atas', 'lp' => 'LP',
     ];
 
     public const RODANDO = 'rodando';
@@ -67,6 +67,9 @@ class Execucao extends Model
         }
         if ($this->referencia_tipo === 'documento' && $this->referencia_id) {
             return route('forn.atas.show', $this->referencia_id);
+        }
+        if ($this->referencia_tipo === 'lead' && $this->referencia_id) {
+            return route('forn.leads.show', $this->referencia_id);
         }
 
         return null;

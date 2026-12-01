@@ -123,15 +123,17 @@ class ConsultaService
             ->paginate(25)->withQueryString();
     }
 
-    public const FILTROS_LEAD = ['q', 'etapa', 'vendedor', 'score_min', 'uf', 'municipio', 'telefone', 'sem_contato', 'vencida', 'mei'];
+    public const FILTROS_LEAD = ['q', 'etapa', 'vendedor', 'score_min', 'uf', 'municipio', 'telefone', 'sem_contato', 'vencida', 'mei', 'etiqueta', 'origem'];
 
     /**
      * Leads com filtros + escopo do usuário (vendedor só vê os dele).
      * Sem filtro de etapa: todas, exceto opt_out (que só aparece se pedido explicitamente).
+     * LEFT JOIN em forn_empresas: lead da LP pode não ter empresa (empresa_id NULL).
      */
     public function filtroLeads(Request $r, Usuario $usuario): Builder
     {
-        $q = Lead::query()->select('forn_leads.*')->join('forn_empresas as e', 'e.id', '=', 'forn_leads.empresa_id');
+        $lp = Instalacao::lp();
+        $q = Lead::query()->select('forn_leads.*')->leftJoin('forn_empresas as e', 'e.id', '=', 'forn_leads.empresa_id');
         self::escopoVendedor($q, $usuario, 'forn_leads.responsavel_id');
 
         $etapa = $r->input('etapa');
@@ -145,10 +147,15 @@ class ConsultaService
 
         $texto = trim((string) $r->input('q', ''));
         if ($texto !== '') {
-            $cnpj = preg_replace('/\D/', '', $texto);
-            $q->where(fn ($w) => $w->where('e.razao_social', 'like', '%'.$this->like($texto).'%')
-                ->orWhere('e.nome_fantasia', 'like', '%'.$this->like($texto).'%')
-                ->when(strlen($cnpj) >= 8, fn ($x) => $x->orWhere('e.cnpj', 'like', $cnpj.'%')));
+            $like = '%'.$this->like($texto).'%';
+            $digitos = preg_replace('/\D/', '', $texto);
+            $q->where(fn ($w) => $w->where('e.razao_social', 'like', $like)
+                ->orWhere('e.nome_fantasia', 'like', $like)
+                ->when(strlen($digitos) >= 8, fn ($x) => $x->orWhere('e.cnpj', 'like', $digitos.'%'))
+                ->when($lp, fn ($x) => $x->orWhere('forn_leads.empresa_nome_informada', 'like', $like)
+                    ->orWhere('forn_leads.contato_nome', 'like', $like)
+                    ->orWhere('forn_leads.contato_email', 'like', $like)
+                    ->when(strlen($digitos) >= 8, fn ($y) => $y->orWhere('forn_leads.contato_whatsapp', 'like', '%'.$digitos.'%'))));
         }
         if ($usuario->vePorTodos() && $r->filled('vendedor')) {
             $r->input('vendedor') === 'sem'
@@ -159,14 +166,15 @@ class ConsultaService
             $q->where('forn_leads.score', '>=', (int) $r->input('score_min'));
         }
         if ($r->filled('uf')) {
+            // Lead sem empresa não tem UF confiável (a LP só pede a cidade): só entra pelo município.
             $q->where('e.uf', mb_strtoupper((string) $r->input('uf')));
         }
         if ($r->filled('municipio')) {
             $m = trim((string) $r->input('municipio'));
-            $q->where(fn ($w) => $w->where('e.municipio', 'like', '%'.$this->like($m).'%')->orWhere('e.codigo_ibge', $m));
+            $q->where(fn ($w) => $w->where('e.municipio', 'like', '%'.$this->like($m).'%')->orWhere('e.codigo_ibge', $m)
+                ->when($lp, fn ($x) => $x->orWhere('forn_leads.cidade_informada', 'like', '%'.$this->like($m).'%')));
         }
-        $telValido = fn ($w) => $w->where(fn ($a) => $a->whereNotNull('e.telefone')->where('e.telefone', '<>', '')->where('e.telefone_invalido', false))
-            ->orWhere(fn ($b) => $b->whereNotNull('e.telefone2')->where('e.telefone2', '<>', '')->where('e.telefone2_invalido', false));
+        $telValido = self::condicaoTelefoneValido($lp);
         if ($r->input('telefone') === '1') {
             $q->where($telValido);
         } elseif ($r->input('telefone') === '0') {
@@ -182,20 +190,49 @@ class ConsultaService
         if ($r->input('mei') === '1') {
             $q->where('e.is_mei', true);
         } elseif ($r->input('mei') === '0') {
-            $q->where('e.is_mei', false);
+            $q->where(fn ($w) => $w->where('e.is_mei', false)->orWhereNull('e.id'));
+        }
+        if ($lp && $r->filled('etiqueta')) {
+            $etiqueta = mb_substr(trim((string) $r->input('etiqueta')), 0, 40);
+            $q->whereExists(fn ($s) => $s->selectRaw('1')->from('forn_lead_etiquetas as le')
+                ->whereColumn('le.lead_id', 'forn_leads.id')->where('le.etiqueta', $etiqueta));
+        }
+        if ($lp && array_key_exists((string) $r->input('origem'), Lead::ORIGENS)) {
+            $q->where('forn_leads.origem', $r->input('origem'));
         }
 
         return $q;
     }
 
+    /**
+     * "Tem telefone utilizável" em SQL (alias "e" = forn_empresas, LEFT JOIN): WhatsApp informado na
+     * LP (não marcado inválido) OU telefone/telefone2 válido da empresa. Mesma regra de
+     * Lead::telefonesDeContato(). Usada na lista de leads e na elegibilidade das rotas.
+     */
+    public static function condicaoTelefoneValido(?bool $lp = null): \Closure
+    {
+        $lp ??= Instalacao::lp();
+
+        return fn ($w) => $w
+            ->where(fn ($a) => $a->whereNotNull('e.telefone')->where('e.telefone', '<>', '')->where('e.telefone_invalido', false))
+            ->orWhere(fn ($b) => $b->whereNotNull('e.telefone2')->where('e.telefone2', '<>', '')->where('e.telefone2_invalido', false))
+            ->when($lp, fn ($x) => $x->orWhere(fn ($c) => $c->whereNotNull('forn_leads.contato_whatsapp')
+                ->where('forn_leads.contato_whatsapp', '<>', '')->where('forn_leads.contato_whatsapp_invalido', false)));
+    }
+
     public function leads(Request $r, Usuario $usuario): LengthAwarePaginator
     {
         $q = $this->filtroLeads($r, $usuario)->with(['empresa', 'responsavel:id,nome']);
+        if (Instalacao::lp()) {
+            $q->with('etiquetas');
+        }
         match ($r->input('ordem')) {
             'contato' => $q->orderByRaw('forn_leads.ultimo_contato_em IS NOT NULL')->orderBy('forn_leads.ultimo_contato_em'),
             'proxima' => $q->orderByRaw('forn_leads.proxima_acao_em IS NULL')->orderBy('forn_leads.proxima_acao_em'),
             'recentes' => $q->orderByDesc('forn_leads.id'),
-            'az' => $q->orderBy('e.razao_social'),
+            'az' => Instalacao::lp()
+                ? $q->orderByRaw('COALESCE(e.razao_social, forn_leads.empresa_nome_informada, forn_leads.contato_nome)')
+                : $q->orderBy('e.razao_social'),
             default => $q->orderByDesc('forn_leads.score')->orderByDesc('forn_leads.id'),
         };
 

@@ -16,6 +16,7 @@ class ConfigService
             'perdeu' => 30, 'venceu' => 10, 'participacao_12m' => 3, 'participacao_12m_max' => 20,
             'porte_me_epp' => 15, 'sede_municipio' => 10, 'sede_uf' => 5, 'telefone' => 15, 'recente_60d' => 10,
             'perdeu_recente_ata' => 25,
+            'origem_lp' => 40, // pré-inscrição na LP = demanda ativa
         ],
         'motivos_perda' => ['Sem interesse', 'Sem orçamento', 'Já fez o treinamento', 'Escolheu concorrente', 'Não participa mais de licitações', 'CNPJ inativo', 'Outro'],
         'dias_sem_contato' => 15,
@@ -26,6 +27,7 @@ class ConfigService
         'enriquecer_ufs' => [],
         'sede_codigo_ibge' => '4106902',
         'sede_uf' => 'PR',
+        'sede_municipio_nome' => 'Curitiba', // proximidade de lead sem empresa (cidade digitada na LP)
         // Fase 3 — atas com IA
         'atas_automatico' => false,
         'atas_amostra_percentual' => 10,

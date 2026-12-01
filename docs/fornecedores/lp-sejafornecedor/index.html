@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seja Fornecedor para o Poder Público · Imersão 20 e 21 de janeiro · Unyflex</title>
+<meta name="description" content="Imersão presencial de dois dias em Curitiba para ensinar sua empresa a vender para prefeituras, câmaras e órgãos públicos. Com consultoria individual de 1 hora com quem ensina os municípios a montar a licitação.">
+<meta property="og:title" content="Seja Fornecedor para o Poder Público · Imersão Unyflex">
+<meta property="og:description" content="Dois dias de imersão em Curitiba, 20 e 21 de janeiro. Consultoria individual de 1 hora inclusa.">
+<meta property="og:image" content="img/hero-1920.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<!-- Meta Pixel (base) — o evento Lead dispara só na página de obrigado -->
+<script>
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+fbq('init','1168799437651546');fbq('track','PageView');
+</script>
+<style>
+:root{
+  --ink:#0F0E0C; --ink-2:#1A1814; --ink-3:#25221C;
+  --gold:#C9A227; --gold-2:#E6C866; --gold-3:#F7EFD2; --gold-d:#8A6D12;
+  --cream:#FAF8F2; --paper:#FFFFFF; --text:#2A2620; --muted:#6F675A; --line:#E7E1D3;
+  --ok:#1F7A4D; --radius:18px;
+  --f-head:'Sora',system-ui,sans-serif; --f-serif:'Instrument Serif',Georgia,serif; --f-body:'Inter',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--f-body);color:var(--text);background:var(--cream);line-height:1.6;font-size:17px;-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+a{color:inherit}
+.wrap{width:min(1180px,92vw);margin:0 auto}
+.serif{font-family:var(--f-serif);font-style:italic;font-weight:400}
+.eyebrow{font-family:var(--f-head);font-size:12.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-d)}
+.dark .eyebrow{color:var(--gold-2)}
+h1,h2,h3{font-family:var(--f-head);line-height:1.12;letter-spacing:-.02em;color:var(--ink)}
+.dark h1,.dark h2,.dark h3{color:#fff}
+h2{font-size:clamp(30px,4.2vw,48px);font-weight:700}
+h2 .serif{font-size:1.08em;color:var(--gold-d)}
+.dark h2 .serif{color:var(--gold-2)}
+h3{font-size:21px;font-weight:700}
+.lead{font-size:clamp(17px,1.6vw,20px);color:var(--muted);max-width:720px}
+.dark{background:var(--ink);color:#D9D3C6}
+.dark .lead{color:#BDB5A6}
+section{padding:clamp(72px,9vw,120px) 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;font-family:var(--f-head);font-weight:700;font-size:16px;text-decoration:none;border:0;cursor:pointer;border-radius:999px;padding:17px 30px;transition:transform .15s ease,box-shadow .15s ease,background .15s}
+.btn-gold{background:linear-gradient(180deg,#E3BE45,var(--gold));color:#1B1503;box-shadow:0 10px 30px rgba(201,162,39,.35)}
+.btn-gold:hover{transform:translateY(-2px);box-shadow:0 16px 36px rgba(201,162,39,.45)}
+.btn-ghost{background:transparent;color:inherit;border:1.5px solid currentColor;opacity:.85}
+.btn-ghost:hover{opacity:1}
+.arrow{transition:transform .15s}.btn:hover .arrow{transform:translateX(3px)}
+.cta-row{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:34px}
+.cta-note{font-size:14px;color:var(--muted)}
+.dark .cta-note{color:#A8A08F}
+
+/* NAV */
+.nav{position:fixed;inset:0 0 auto 0;z-index:50;transition:background .25s,box-shadow .25s}
+.nav.solid{background:rgba(15,14,12,.92);backdrop-filter:blur(10px);box-shadow:0 1px 0 rgba(255,255,255,.06)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:72px}
+.brand{display:flex;align-items:center;gap:12px;color:#fff;text-decoration:none}
+.brand-mark{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,var(--gold-2),var(--gold));display:grid;place-items:center;font-family:var(--f-head);font-weight:800;color:#1B1503}
+.brand b{font-family:var(--f-head);font-size:16px;display:block;line-height:1.1}
+.brand small{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-2)}
+.nav-links{display:flex;gap:28px;align-items:center}
+.nav-links a{color:#D9D3C6;text-decoration:none;font-size:14.5px;font-weight:500}
+.nav-links a:hover{color:#fff}
+.nav .btn{padding:11px 20px;font-size:14px}
+
+/* HERO */
+.hero{position:relative;min-height:100vh;display:flex;align-items:center;padding:120px 0 80px;background:var(--ink);overflow:hidden;color:#E9E3D6}
+.hero-bg{position:absolute;inset:0;background:url('img/hero-1920.webp') center/cover no-repeat}
+.hero-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,rgba(15,14,12,.97) 0%,rgba(15,14,12,.9) 42%,rgba(15,14,12,.55) 75%,rgba(15,14,12,.75) 100%),linear-gradient(0deg,rgba(15,14,12,1) 0%,rgba(15,14,12,0) 35%)}
+.hero .wrap{position:relative;display:grid;grid-template-columns:1.15fr .85fr;gap:56px;align-items:center}
+.date-chip{display:inline-flex;align-items:center;gap:10px;border:1px solid rgba(230,200,102,.35);background:rgba(201,162,39,.1);color:var(--gold-2);border-radius:999px;padding:8px 16px;font-family:var(--f-head);font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--gold-2);box-shadow:0 0 0 0 rgba(230,200,102,.6);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 10px rgba(230,200,102,0)}100%{box-shadow:0 0 0 0 rgba(230,200,102,0)}}
+.hero h1{color:#fff;font-size:clamp(36px,5.2vw,64px);font-weight:800;margin:24px 0 22px}
+.hero h1 .serif{color:var(--gold-2);font-size:1.06em}
+.hero p.sub{font-size:clamp(17px,1.6vw,20px);color:#C8C0B0;max-width:620px}
+.hero-points{display:grid;grid-template-columns:1fr 1fr;gap:12px 22px;margin-top:30px;max-width:600px}
+.hero-points li{list-style:none;display:flex;gap:10px;align-items:flex-start;font-size:15.5px;color:#E9E3D6}
+.chk{flex:none;width:22px;height:22px;border-radius:50%;background:rgba(201,162,39,.18);color:var(--gold-2);display:grid;place-items:center;font-size:12px;margin-top:1px}
+
+/* FORM CARD */
+.form-card{background:var(--paper);color:var(--text);border-radius:24px;padding:30px;box-shadow:0 30px 80px rgba(0,0,0,.45);position:relative}
+.form-card::before{content:"";position:absolute;inset:-1px;border-radius:25px;padding:1px;background:linear-gradient(160deg,var(--gold-2),transparent 40%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.form-card h3{font-size:22px}
+.form-card .price-line{display:flex;align-items:baseline;gap:8px;margin:8px 0 4px;flex-wrap:wrap}
+.form-card .price-line strong{font-family:var(--f-head);font-size:26px;color:var(--ink)}
+.form-card .price-line span{font-size:14px;color:var(--muted)}
+.countdown{display:flex;gap:8px;margin:16px 0 18px}
+.countdown div{flex:1;background:var(--cream);border:1px solid var(--line);border-radius:12px;text-align:center;padding:8px 4px}
+.countdown b{display:block;font-family:var(--f-head);font-size:22px;color:var(--ink);line-height:1.1}
+.countdown small{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:13px;font-weight:600;color:var(--text);margin-bottom:5px}
+.field label em{font-style:normal;color:var(--muted);font-weight:400}
+.field input,.field select{width:100%;font:inherit;font-size:15.5px;padding:13px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--text);transition:border .15s,box-shadow .15s}
+.field input:focus,.field select:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 4px rgba(201,162,39,.15)}
+.field.err input,.field.err select{border-color:#C0392B}
+.field .msg{display:none;color:#C0392B;font-size:12.5px;margin-top:4px}
+.field.err .msg{display:block}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-card .btn{width:100%;margin-top:6px}
+.legal{font-size:12px;color:var(--muted);margin-top:12px;line-height:1.5}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.form-ok{display:none;text-align:center;padding:30px 6px}
+.form-ok .big{width:64px;height:64px;border-radius:50%;background:#E5F4EC;color:var(--ok);display:grid;place-items:center;margin:0 auto 16px;font-size:30px}
+
+/* PROOF STRIP */
+.proof{background:var(--ink-2);border-top:1px solid rgba(255,255,255,.06);border-bottom:1px solid rgba(255,255,255,.06);padding:34px 0}
+.proof .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:24px}
+.proof div{color:#BDB5A6;font-size:14.5px;line-height:1.4}
+.proof b{display:block;font-family:var(--f-head);font-size:28px;color:#fff;margin-bottom:4px;letter-spacing:-.02em}
+.proof b span{color:var(--gold-2)}
+
+/* PROBLEM */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center}
+.problem p+p{margin-top:16px}
+.problem .lead{margin-top:20px}
+.reasons{margin-top:26px;display:grid;gap:12px}
+.reason{display:flex;gap:14px;align-items:flex-start;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.reason .n{flex:none;width:30px;height:30px;border-radius:8px;background:var(--gold-3);color:var(--gold-d);font-family:var(--f-head);font-weight:700;display:grid;place-items:center;font-size:14px}
+.punch{margin-top:22px;font-family:var(--f-head);font-weight:700;font-size:20px;color:var(--ink)}
+.photo-stack{position:relative;aspect-ratio:4/5}
+.photo-stack img{position:absolute;object-fit:cover;border-radius:20px;box-shadow:0 24px 60px rgba(30,25,10,.18)}
+.photo-stack img:nth-child(1){inset:0 18% 22% 0;width:82%;height:78%}
+.photo-stack img:nth-child(2){right:0;bottom:0;width:58%;height:46%;border:6px solid var(--cream)}
+.myth{margin-top:72px;background:var(--ink);color:#D9D3C6;border-radius:28px;padding:clamp(32px,5vw,56px);display:grid;grid-template-columns:.9fr 1.1fr;gap:48px;align-items:center}
+.myth q{font-family:var(--f-serif);font-style:italic;font-size:clamp(30px,3.8vw,46px);line-height:1.1;color:#fff;quotes:"“" "”"}
+.myth .tag{display:inline-block;margin-bottom:16px;font-family:var(--f-head);font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#1B1503;background:var(--gold-2);border-radius:6px;padding:5px 10px}
+.myth p+p{margin-top:14px}
+.myth strong{color:#fff}
+
+/* AUTHORITY */
+.authority{background:var(--ink);position:relative;overflow:hidden}
+.authority .glow{position:absolute;width:700px;height:700px;border-radius:50%;background:radial-gradient(circle,rgba(201,162,39,.18),transparent 65%);top:-260px;right:-200px;pointer-events:none}
+.authority .split{align-items:start}
+.auth-stats{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px}
+.stat{background:var(--ink-2);border:1px solid rgba(255,255,255,.07);border-radius:18px;padding:24px}
+.stat b{display:block;font-family:var(--f-head);font-size:38px;color:var(--gold-2);letter-spacing:-.03em;line-height:1.05}
+.stat span{font-size:14.5px;color:#BDB5A6}
+.inside{margin-top:30px;padding-left:20px;border-left:2px solid var(--gold)}
+.inside p{color:#E9E3D6;font-size:18px}
+.inside p+p{margin-top:12px}
+
+/* CONSULTORIA */
+.consult{background:linear-gradient(180deg,var(--cream) 0%,#F3EDDF 100%)}
+.consult-head{display:grid;grid-template-columns:1.1fr .9fr;gap:56px;align-items:end;margin-bottom:46px}
+.badge{display:inline-flex;align-items:center;gap:8px;background:var(--ink);color:var(--gold-2);border-radius:999px;padding:8px 16px;font-family:var(--f-head);font-size:12.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin-bottom:20px}
+.consult-box{background:var(--ink);color:#E9E3D6;border-radius:24px;padding:30px}
+.consult-box h3{color:#fff;font-size:18px;margin-bottom:16px}
+.consult-box li{list-style:none;display:flex;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,.08);font-size:15.5px}
+.consult-box li:first-of-type{border-top:0}
+.mentors{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.mentor{background:var(--paper);border:1px solid var(--line);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;transition:transform .2s,box-shadow .2s}
+.mentor:hover{transform:translateY(-4px);box-shadow:0 20px 40px rgba(30,25,10,.1)}
+.mentor img{aspect-ratio:1/1;object-fit:cover;width:100%}
+.mentor .body{padding:18px 18px 22px}
+.mentor .area{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--gold-d);background:var(--gold-3);border-radius:6px;padding:4px 8px;margin-bottom:10px}
+.mentor h3{font-size:17px;margin-bottom:8px}
+.mentor p{font-size:14px;color:var(--muted);line-height:1.55}
+.consult-foot{margin-top:40px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px;background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:24px 28px}
+.consult-foot p{font-family:var(--f-head);font-weight:700;font-size:20px;color:var(--ink)}
+.consult-foot p .serif{color:var(--gold-d);font-size:1.1em}
+
+/* PROGRAM */
+.days{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:48px}
+.day{background:var(--paper);border:1px solid var(--line);border-radius:24px;overflow:hidden}
+.day-head{background:var(--ink);color:#fff;padding:24px 28px;display:flex;justify-content:space-between;align-items:center;gap:16px}
+.day-head .when{font-family:var(--f-head)}
+.day-head .when small{display:block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-2);font-weight:600}
+.day-head .when b{font-size:24px}
+.day-head .theme{font-family:var(--f-serif);font-style:italic;font-size:22px;color:#E9E3D6;text-align:right;line-height:1.15}
+.day-body{padding:10px 28px 26px}
+.mod{display:grid;grid-template-columns:44px 1fr;gap:14px;padding:18px 0;border-top:1px solid var(--line)}
+.mod:first-child{border-top:0}
+.mod .num{font-family:var(--f-head);font-weight:800;font-size:15px;color:var(--gold-d);background:var(--gold-3);border-radius:10px;height:44px;display:grid;place-items:center}
+.mod h4{font-family:var(--f-head);font-size:16.5px;color:var(--ink);margin-bottom:4px}
+.mod p{font-size:14.5px;color:var(--muted)}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:var(--gold-d);background:var(--gold-3);border-radius:999px;padding:7px 14px;margin:6px 0}
+.closing{margin-top:8px;background:linear-gradient(135deg,var(--ink) 0%,#2B2416 100%);color:#fff;border-radius:16px;padding:18px 20px;display:flex;gap:14px;align-items:center}
+.closing .ic{flex:none;width:44px;height:44px;border-radius:12px;background:rgba(230,200,102,.15);color:var(--gold-2);display:grid;place-items:center;font-size:22px}
+.closing b{font-family:var(--f-head);display:block}
+.closing span{font-size:14px;color:#C8C0B0}
+
+/* TEACHERS */
+.teachers{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:48px}
+.teacher{background:var(--ink-2);border:1px solid rgba(255,255,255,.07);border-radius:24px;overflow:hidden}
+.teacher .ph{position:relative;aspect-ratio:1/1;overflow:hidden}
+.teacher .ph img{width:100%;height:100%;object-fit:cover;filter:saturate(.95)}
+.teacher .ph::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(26,24,20,1) 0%,rgba(26,24,20,0) 45%)}
+.teacher .body{padding:0 24px 26px;margin-top:-56px;position:relative}
+.teacher h3{color:#fff;font-size:22px}
+.teacher .role{color:var(--gold-2);font-size:14px;font-weight:600;margin:6px 0 12px;line-height:1.4}
+.teacher p{font-size:14.5px;color:#BDB5A6;line-height:1.6}
+
+/* EXPERIENCE */
+.exp-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:210px;gap:14px;margin-top:44px}
+.exp-grid figure{position:relative;border-radius:18px;overflow:hidden}
+.exp-grid img{width:100%;height:100%;object-fit:cover;transition:transform .6s}
+.exp-grid figure:hover img{transform:scale(1.04)}
+.exp-grid figcaption{position:absolute;left:12px;bottom:12px;background:rgba(15,14,12,.78);color:#fff;font-size:12.5px;font-weight:600;border-radius:999px;padding:6px 12px;backdrop-filter:blur(6px)}
+.g1{grid-column:span 2;grid-row:span 2}.g2{grid-column:span 2}.g5{grid-column:span 2}
+.exp-points{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:28px}
+.exp-points div{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:20px}
+.exp-points b{font-family:var(--f-head);display:block;color:var(--ink);margin-bottom:4px}
+.exp-points span{font-size:14.5px;color:var(--muted)}
+
+/* PRICING */
+.pricing{background:var(--ink)}
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:48px;align-items:stretch}
+.plan{background:var(--ink-2);border:1px solid rgba(255,255,255,.08);border-radius:26px;padding:32px 28px;display:flex;flex-direction:column;color:#D9D3C6;position:relative}
+.plan.feat{background:linear-gradient(180deg,#2A2416,#1A1814);border:1.5px solid var(--gold)}
+.plan .flag{position:absolute;top:-14px;left:28px;background:var(--gold);color:#1B1503;font-family:var(--f-head);font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:6px 12px;border-radius:8px}
+.plan h3{color:#fff;font-size:20px}
+.plan .who{font-size:14px;color:#A8A08F;margin-top:4px}
+.plan .price{margin:22px 0 4px;font-family:var(--f-head);color:#fff}
+.plan .price small{font-size:16px;font-weight:600;color:#BDB5A6;margin-right:4px}
+.plan .price b{font-size:46px;letter-spacing:-.03em}
+.plan .cond{font-size:14.5px;color:var(--gold-2);font-weight:600}
+.plan .per{font-size:14px;color:#BDB5A6;margin-top:2px}
+.plan ul{margin:22px 0 26px;display:grid;gap:10px}
+.plan li{list-style:none;display:flex;gap:10px;font-size:14.5px}
+.plan li::before{content:"✓";color:var(--gold-2);font-weight:700}
+.plan .btn{margin-top:auto;width:100%}
+.plan .btn-ghost{color:#fff}
+.pay-note{text-align:center;color:#A8A08F;font-size:14px;margin-top:26px}
+
+/* FIT */
+.fit{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:40px}
+.fit div{border-radius:22px;padding:30px}
+.fit .yes{background:var(--paper);border:1px solid var(--line)}
+.fit .no{background:transparent;border:1px dashed #CFC6B3}
+.fit h3{margin-bottom:16px}
+.fit li{list-style:none;display:flex;gap:12px;padding:8px 0;font-size:16px}
+.fit .yes li::before{content:"✓";color:var(--ok);font-weight:700}
+.fit .no li::before{content:"✕";color:#A0937A;font-weight:700}
+
+/* FAQ */
+.faq{max-width:840px;margin:40px auto 0}
+.faq details{background:var(--paper);border:1px solid var(--line);border-radius:16px;margin-bottom:12px;overflow:hidden}
+.faq summary{cursor:pointer;list-style:none;padding:20px 24px;font-family:var(--f-head);font-weight:600;font-size:17px;color:var(--ink);display:flex;justify-content:space-between;gap:16px;align-items:center}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font-size:24px;color:var(--gold-d);transition:transform .2s;flex:none}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq details p{padding:0 24px 22px;color:var(--muted)}
+
+/* FINAL */
+.final{position:relative;overflow:hidden;text-align:center;background:var(--ink)}
+.final-bg{position:absolute;inset:0;background:url('img/eventos/networking-1600.webp') center/cover;opacity:.22}
+.final .wrap{position:relative}
+.final h2{max-width:900px;margin:0 auto}
+.final .lead{margin:20px auto 0}
+.final .cta-row{justify-content:center}
+
+footer{background:#0A0908;color:#8C8475;padding:40px 0 110px;font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:center}
+
+/* STICKY MOBILE CTA */
+.sticky{position:fixed;left:0;right:0;bottom:0;z-index:60;background:rgba(15,14,12,.96);backdrop-filter:blur(10px);border-top:1px solid rgba(230,200,102,.25);padding:12px 16px;display:none;align-items:center;justify-content:space-between;gap:12px;transform:translateY(110%);transition:transform .3s}
+.sticky.show{transform:none}
+.sticky div{color:#E9E3D6;font-size:13px;line-height:1.3}
+.sticky b{font-family:var(--f-head);color:#fff;font-size:15px;display:block}
+.sticky .btn{padding:13px 20px;font-size:14.5px;white-space:nowrap}
+
+/* REVEAL */
+.rv{opacity:0;transform:translateY(22px);transition:opacity .7s ease,transform .7s ease}
+.rv.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}.dot{animation:none}html{scroll-behavior:auto}}
+
+/* RESPONSIVE */
+@media (max-width:1020px){
+  .hero .wrap,.split,.consult-head,.myth{grid-template-columns:1fr}
+  .hero{min-height:auto}
+  .mentors{grid-template-columns:repeat(2,1fr)}
+  .teachers,.plans{grid-template-columns:1fr}
+  .plans{max-width:520px;margin-left:auto;margin-right:auto}
+  .teachers{max-width:560px;margin-left:auto;margin-right:auto}
+  .days,.fit{grid-template-columns:1fr}
+  .proof .wrap{grid-template-columns:repeat(2,1fr)}
+  .exp-grid{grid-template-columns:repeat(2,1fr);grid-auto-rows:170px}
+  .g1{grid-column:span 2;grid-row:span 2}.g2,.g5{grid-column:span 2}
+  .exp-points{grid-template-columns:1fr}
+  .photo-stack{max-width:520px}
+  .nav-links a:not(.btn){display:none}
+}
+@media (max-width:640px){
+  body{font-size:16px}
+  .hero{padding-top:100px}
+  .hero-points{grid-template-columns:1fr}
+  .grid2{grid-template-columns:1fr}
+  .mentors{grid-template-columns:1fr 1fr;gap:12px}
+  .mentor .body{padding:14px}
+  .mentor p{display:none}
+  .auth-stats{grid-template-columns:1fr 1fr}
+  .stat{padding:18px}.stat b{font-size:30px}
+  .day-head{flex-direction:column;align-items:flex-start}
+  .day-head .theme{text-align:left}
+  .day-body{padding:6px 20px 22px}
+  .form-card{padding:24px 20px}
+  .sticky{display:flex}
+  .nav .btn{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="brand" href="#topo" aria-label="Unyflex · Seja Fornecedor">
+      <span class="brand-mark">U</span>
+      <span><b>Unyflex</b><small>Seja Fornecedor</small></span>
+    </a>
+    <nav class="nav-links" aria-label="Seções">
+      <a href="#consultoria">Consultoria 1h</a>
+      <a href="#programacao">Programação</a>
+      <a href="#professores">Professores</a>
+      <a href="#investimento">Investimento</a>
+      <a class="btn btn-gold" href="#inscricao">Pré-inscrição</a>
+    </nav>
+  </div>
+</header>
+
+<main id="topo">
+
+<!-- HERO -->
+<section class="hero" aria-labelledby="h1">
+  <div class="hero-bg" aria-hidden="true"></div>
+  <div class="wrap">
+    <div>
+      <span class="date-chip"><span class="dot"></span>Imersão presencial · 20 e 21 de janeiro · Curitiba</span>
+      <h1 id="h1">Já ensinamos mais de 40 mil servidores a comprar. <span class="serif">Agora vamos ensinar sua empresa a vender.</span></h1>
+      <p class="sub">Dois dias completos de imersão prática para transformar prefeituras, câmaras e órgãos públicos em clientes do seu negócio, com quem ensina os municípios a montar a licitação.</p>
+      <ul class="hero-points">
+        <li><span class="chk">✓</span><span><strong>Consultoria individual de 1 hora</strong> com o especialista que você escolher</span></li>
+        <li><span class="chk">✓</span><span>16 horas presenciais, quarta e quinta-feira</span></li>
+        <li><span class="chk">✓</span><span>Coffee breaks e coquetel de networking no encerramento</span></li>
+        <li><span class="chk">✓</span><span>Certificado de extensão pela Faculdade Unypública (MEC)</span></li>
+      </ul>
+    </div>
+
+    <!-- FORM -->
+    <div class="form-card" id="inscricao">
+      <div id="formArea">
+        <span class="eyebrow">Pré-inscrição · vagas limitadas</span>
+        <h3 style="margin-top:8px">Garanta seu lugar na turma de janeiro</h3>
+        <div class="price-line"><strong>10x de R$ 149</strong><span>ou R$ 1.341,00 no Pix</span></div>
+        <div class="countdown" aria-label="Contagem regressiva para a imersão">
+          <div><b id="cd-d">--</b><small>dias</small></div>
+          <div><b id="cd-h">--</b><small>horas</small></div>
+          <div><b id="cd-m">--</b><small>min</small></div>
+        </div>
+        <form id="leadForm" method="POST" action="#" novalidate data-form-id="lp-sejafornecedor">
+          <!-- Laravel: @csrf -->
+          <input type="hidden" name="form_id" value="lp-sejafornecedor">
+          <input type="hidden" name="utm_source"><input type="hidden" name="utm_medium"><input type="hidden" name="utm_campaign">
+          <input type="hidden" name="utm_id"><input type="hidden" name="utm_term"><input type="hidden" name="utm_content">
+          <input type="hidden" name="fbclid">
+          <div class="hp" aria-hidden="true"><label>Não preencha<input type="text" name="site" tabindex="-1" autocomplete="off"></label></div>
+
+          <div class="field"><label for="f-nome">Nome completo</label><input id="f-nome" name="nome" autocomplete="name" required><div class="msg">Informe seu nome.</div></div>
+          <div class="grid2">
+            <div class="field"><label for="f-whats">WhatsApp</label><input id="f-whats" name="whatsapp" inputmode="tel" autocomplete="tel" placeholder="(41) 99999-9999" required><div class="msg">Informe um WhatsApp com DDD.</div></div>
+            <div class="field"><label for="f-email">E-mail</label><input id="f-email" name="email" type="email" autocomplete="email" required><div class="msg">Informe um e-mail válido.</div></div>
+          </div>
+          <div class="grid2">
+            <div class="field"><label for="f-empresa">Empresa</label><input id="f-empresa" name="empresa" autocomplete="organization" required><div class="msg">Informe a empresa.</div></div>
+            <div class="field"><label for="f-cidade">Cidade</label><input id="f-cidade" name="cidade" autocomplete="address-level2" required><div class="msg">Informe a cidade.</div></div>
+          </div>
+          <div class="grid2">
+            <div class="field"><label for="f-cnpj">CNPJ <em>(opcional)</em></label><input id="f-cnpj" name="cnpj" inputmode="numeric" placeholder="00.000.000/0000-00"><div class="msg">CNPJ inválido.</div></div>
+            <div class="field"><label for="f-plano">Participação</label>
+              <select id="f-plano" name="plano" required>
+                <option value="individual">Individual · R$ 1.490</option>
+                <option value="dupla">2 participantes · R$ 2.190</option>
+                <option value="equipe5">Equipe · 5 participantes · R$ 3.990</option>
+              </select><div class="msg">Escolha uma opção.</div></div>
+          </div>
+          <div class="field"><label for="f-seg">O que sua empresa vende? <em>(opcional)</em></label><input id="f-seg" name="segmento" placeholder="Ex.: uniformes, manutenção predial, software"></div>
+          <button class="btn btn-gold" type="submit">Quero minha vaga <span class="arrow">→</span></button>
+          <p class="legal">Um consultor entra em contato pelo WhatsApp para tirar suas dúvidas e concluir a inscrição. Seus dados são usados só para esse contato, conforme a LGPD.</p>
+        </form>
+      </div>
+      <div class="form-ok" id="formOk" role="status" aria-live="polite">
+        <div class="big">✓</div>
+        <h3>Pré-inscrição recebida!</h3>
+        <p style="color:var(--muted);margin-top:8px">Em breve um consultor da Unyflex chama você no WhatsApp para concluir a inscrição.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PROOF -->
+<div class="proof">
+  <div class="wrap">
+    <div><b><span>+</span>40 mil</b>servidores públicos capacitados pela Unyflex</div>
+    <div><b>Referência</b>em capacitar municípios a fazer suas licitações</div>
+    <div><b>MEC</b>Faculdade Unypública, instituição credenciada</div>
+    <div><b>Procuradores</b>que atuam em licitações e contratos no dia a dia</div>
+  </div>
+</div>
+
+<!-- PROBLEMA -->
+<section class="problem">
+  <div class="wrap">
+    <div class="split">
+      <div class="rv">
+        <span class="eyebrow">O cliente que você ainda não atende</span>
+        <h2 style="margin-top:14px">Toda prefeitura do país compra. <span class="serif">O ano inteiro.</span></h2>
+        <p class="lead">Material de escritório, uniforme, alimentação, manutenção, software, obra, limpeza, consultoria, equipamento, gráfica, transporte. Por obrigação legal, com contrato assinado e pagamento previsto em orçamento. E compra de quem sabe participar.</p>
+        <p style="margin-top:22px">A maioria dos pequenos empresários nunca vendeu para o Poder Público por um destes motivos:</p>
+        <div class="reasons">
+          <div class="reason"><span class="n">1</span><span>Acha que licitação é coisa de empresa grande.</span></div>
+          <div class="reason"><span class="n">2</span><span>Não sabe onde procurar os editais.</span></div>
+          <div class="reason"><span class="n">3</span><span>Tentou uma vez, errou um documento e desistiu.</span></div>
+        </div>
+        <p class="punch">Nenhum dos três é problema de tamanho de empresa. Todos são problemas de método.</p>
+      </div>
+      <div class="photo-stack rv" aria-hidden="true">
+        <img src="img/eventos/IMG_6862-800.webp" alt="" loading="lazy">
+        <img src="img/eventos/aluno-em-aula-800.webp" alt="" loading="lazy">
+      </div>
+    </div>
+
+    <div class="myth rv">
+      <div>
+        <span class="tag">Mito</span>
+        <q>Licitação é só para empresa grande.</q>
+      </div>
+      <div>
+        <p><strong>É o contrário.</strong> A legislação criou tratamento diferenciado justamente para micro e pequenas empresas: prioridade em itens de menor valor, prazo estendido para regularizar documentação e preferência em caso de empate. O pequeno tem vantagens que o grande não tem.</p>
+        <p>O que falta não é porte. É saber onde procurar, como se cadastrar e como não ser eliminado por detalhe de documentação. <strong>É exatamente isso que você aprende em dois dias.</strong></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- AUTORIDADE -->
+<section class="authority dark">
+  <div class="glow" aria-hidden="true"></div>
+  <div class="wrap split">
+    <div class="rv">
+      <span class="eyebrow">Do outro lado da mesa</span>
+      <h2 style="margin-top:14px">Aprenda a vender para o Governo com <span class="serif">quem ensina o Governo a comprar.</span></h2>
+      <p class="lead" style="margin-top:20px">A Unyflex e a Faculdade Unypública são referência em capacitar municípios a fazer suas licitações: agentes de contratação, pregoeiros, fiscais de contrato e procuradores passaram pelas nossas salas para aprender a comprar dentro da lei.</p>
+      <div class="inside">
+        <p>Agora esse conhecimento vira do avesso e é entregue a você, empresário.</p>
+        <p>Você vai entender como a necessidade nasce dentro do órgão, como o edital é montado, quais critérios pesam na decisão e o que faz uma proposta ser desclassificada.</p>
+      </div>
+      <div class="cta-row"><a class="btn btn-gold" href="#inscricao">Quero minha vaga <span class="arrow">→</span></a><span class="cta-note">Quem conhece o processo por dentro participa em vantagem.</span></div>
+    </div>
+    <div class="auth-stats rv">
+      <div class="stat"><b>+40 mil</b><span>servidores públicos capacitados para comprar</span></div>
+      <div class="stat"><b>2 dias</b><span>de imersão completa, 16 horas presenciais</span></div>
+      <div class="stat"><b>1 hora</b><span>de consultoria individual sobre a sua empresa</span></div>
+      <div class="stat"><b>6</b><span>módulos práticos, com simulação de pregão ao vivo</span></div>
+      <img src="img/eventos/IMG_6740-800.webp" alt="Professor durante aula da Unyflex" loading="lazy" style="grid-column:span 2;border-radius:18px;aspect-ratio:16/9;object-fit:cover;width:100%">
+    </div>
+  </div>
+</section>
+
+<!-- CONSULTORIA -->
+<section class="consult" id="consultoria">
+  <div class="wrap">
+    <div class="consult-head">
+      <div class="rv">
+        <span class="badge">★ Incluso na sua inscrição</span>
+        <h2>1 hora de consultoria individual com <span class="serif">quem ensina os municípios a montar a licitação.</span></h2>
+        <p class="lead" style="margin-top:18px">Quem ensina a montar o edital sabe exatamente o que ele vai cobrar de quem quer vender. Depois da imersão, você escolhe um dos nossos especialistas e marca uma hora só sua. Nessa hora o assunto não é a lei. <strong style="color:var(--ink)">É a sua empresa.</strong></p>
+      </div>
+      <div class="consult-box rv">
+        <h3>O que vocês analisam juntos</h3>
+        <ul>
+          <li><span class="chk">✓</span>O que sua empresa vende e quais órgãos compram isso</li>
+          <li><span class="chk">✓</span>Em quais portais e modalidades procurar primeiro</li>
+          <li><span class="chk">✓</span>O que falta na sua documentação para ser habilitado</li>
+          <li><span class="chk">✓</span>Por qual oportunidade faz sentido começar</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3 class="rv" style="margin-bottom:18px">Escolha com quem você quer conversar</h3>
+    <div class="mentors">
+      <article class="mentor rv">
+        <img src="img/pessoas/mentor-vicente.webp" alt="Vicente Natalino Silva" loading="lazy">
+        <div class="body"><span class="area">Licitações e compliance</span><h3>Vicente Natalino Silva</h3><p>Advogado especialista em licitações e contratos administrativos, com mais de 20 anos de experiência em órgãos públicos e empresas privadas. Docente da Unyflex e da pós-graduação da Faculdade Unypública.</p></div>
+      </article>
+      <article class="mentor rv">
+        <img src="img/pessoas/mentor-fernanda.webp" alt="Fernanda Sibeli Sotelo Teixeira Cersósimo" loading="lazy">
+        <div class="body"><span class="area">Regulamentos e processos</span><h3>Fernanda Cersósimo</h3><p>Advogada, mestranda em Administração Pública pela UFGD e especialista em licitações e contratos. Autora de regulamentos da Nova Lei de Licitações e credenciada no Sebrae/MS para consultoria em compras.</p></div>
+      </article>
+      <article class="mentor rv">
+        <img src="img/pessoas/mentor-gabriela.webp" alt="Gabriela Lira" loading="lazy">
+        <div class="body"><span class="area">Licitações e contratos</span><h3>Gabriela Lira</h3><p>Consultora jurídica e parecerista. Mestre em Governança e Planejamento Público (UTFPR), com experiência em licitações e contratos e atuação como Procuradora do Estado do Acre.</p></div>
+      </article>
+      <article class="mentor rv">
+        <img src="img/pessoas/mentor-giovani.webp" alt="Giovani Piovan" loading="lazy">
+        <div class="body"><span class="area">Pregão e Compras.gov.br</span><h3>Giovani Piovan</h3><p>Agente de Contratação e Pregoeiro da Prefeitura de Formosa do Oeste (PR). MBA em Licitações e Contratos (Lei 14.133/2021), com prática diária de pregão eletrônico no Compras.gov.br.</p></div>
+      </article>
+    </div>
+
+    <div class="consult-foot rv">
+      <p>Você não sai com uma apostila. <span class="serif">Sai com um plano para a sua empresa.</span></p>
+      <a class="btn btn-gold" href="#inscricao">Garantir minha consultoria <span class="arrow">→</span></a>
+    </div>
+    <p class="cta-note" style="margin-top:12px;text-align:center">Consultoria individual de 1 hora, agendada por você em até 30 dias depois da imersão.</p>
+  </div>
+</section>
+
+<!-- PROGRAMAÇÃO -->
+<section id="programacao">
+  <div class="wrap">
+    <div class="rv">
+      <span class="eyebrow">Programação completa · 6 módulos</span>
+      <h2 style="margin-top:14px">Dois dias para sair do zero <span class="serif">ao primeiro pregão.</span></h2>
+      <p class="lead" style="margin-top:16px">Aula prática, demonstração de tela, simulação de pregão eletrônico ao vivo e análise de casos reais, na nossa sede em Curitiba.</p>
+    </div>
+    <div class="days">
+      <article class="day rv">
+        <div class="day-head"><div class="when"><small>Dia 1 · Quarta-feira</small><b>20 de janeiro</b></div><div class="theme">Entrando no mercado governamental</div></div>
+        <div class="day-body">
+          <div class="mod"><span class="num">01</span><div><h4>Como o Governo compra</h4><p>A lógica da Lei nº 14.133/2021, quem compra dentro dos órgãos, as principais modalidades, as oportunidades reservadas a micro e pequenas empresas e como identificar os mercados compatíveis com a sua atividade.</p></div></div>
+          <div class="mod"><span class="num">02</span><div><h4>Encontrando oportunidades</h4><p>Onde procurar editais, como ler e interpretar os requisitos, identificar riscos e avaliar a viabilidade antes de decidir participar.</p></div></div>
+          <span class="pill">☕ Coffee break</span>
+          <div class="mod"><span class="num">03</span><div><h4>Credenciamento e sistemas oficiais</h4><p>Oficina prática no Compras.gov.br: credenciamento, cadastro da empresa e documentação, passo a passo com demonstração de tela.</p></div></div>
+          <span class="pill">☕ Coffee break</span>
+        </div>
+      </article>
+      <article class="day rv">
+        <div class="day-head"><div class="when"><small>Dia 2 · Quinta-feira</small><b>21 de janeiro</b></div><div class="theme">Como participar e vencer</div></div>
+        <div class="day-body">
+          <div class="mod"><span class="num">04</span><div><h4>Construção da proposta</h4><p>Composição da proposta, documentação exigida, formação de preço, competitividade e os erros que eliminam fornecedores antes mesmo da disputa.</p></div></div>
+          <div class="mod"><span class="num">05</span><div><h4>Pregão e dispensa eletrônica</h4><p>Como funciona a disputa, envio de propostas, fase de lances e estratégia no certame, com simulação prática de um pregão eletrônico ao vivo.</p></div></div>
+          <span class="pill">☕ Coffee break</span>
+          <div class="mod"><span class="num">06</span><div><h4>Habilitação e contrato</h4><p>Certidões, regularidade fiscal, habilitação, assinatura, execução contratual, obrigações do fornecedor e relacionamento com o órgão contratante.</p></div></div>
+          <div class="closing"><span class="ic">🥂</span><div><b>Coquetel de encerramento e networking</b><span>Para fechar a imersão, um coquetel com professores, especialistas e empresários da região.</span></div></div>
+        </div>
+      </article>
+    </div>
+    <div class="cta-row" style="justify-content:center"><a class="btn btn-gold" href="#inscricao">Quero participar dos dois dias <span class="arrow">→</span></a></div>
+  </div>
+</section>
+
+<!-- PROFESSORES -->
+<section class="dark" id="professores">
+  <div class="wrap">
+    <div class="rv">
+      <span class="eyebrow">Quem vai ensinar</span>
+      <h2 style="margin-top:14px">Professores que escrevem as regras <span class="serif">do outro lado da mesa.</span></h2>
+    </div>
+    <div class="teachers">
+      <article class="teacher rv">
+        <div class="ph"><img src="img/pessoas/prof-rafael.webp" alt="Rafael Costa" loading="lazy"></div>
+        <div class="body">
+          <h3>Rafael Costa</h3>
+          <div class="role">Procurador-Chefe da Procuradoria Consultiva de Obras e Serviços de Engenharia, PGE/PR</div>
+          <p>Há mais de oito anos na PGE/PR. Doutorando e Mestre em Direito pela UFPR. Presidiu os grupos que elaboraram o regulamento paranaense da Lei nº 14.133/2021 para obras, serviços de engenharia e convênios, e é membro da comissão de padronização de minutas de editais da PGE/PR. Autor pela Editora Fórum.</p>
+        </div>
+      </article>
+      <article class="teacher rv">
+        <div class="ph"><img src="img/pessoas/prof-jose-augusto.webp" alt="José Augusto" loading="lazy"></div>
+        <div class="body">
+          <h3>José Augusto</h3>
+          <div class="role">Procurador da Câmara Municipal de Curitiba</div>
+          <p>Atua na área de licitações e contratos administrativos. Pós-graduado em Direito Público, Direito do Trabalho e Direito Previdenciário pela Universidade Anhanguera-Uniderp, com graduação em Direito pela Universidade de Cuiabá.</p>
+        </div>
+      </article>
+      <article class="teacher rv">
+        <div class="ph"><img src="img/pessoas/prof-gabriela.webp" alt="Gabriela Lira" loading="lazy"></div>
+        <div class="body">
+          <h3>Gabriela Lira</h3>
+          <div class="role">Consultora Jurídica e Parecerista</div>
+          <p>Mestre em Governança e Planejamento Público (UTFPR), especialista em Direito Constitucional e Tributário, com experiência em licitações, contratos e atuação como Procuradora do Estado do Acre.</p>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- EXPERIÊNCIA -->
+<section>
+  <div class="wrap">
+    <div class="rv">
+      <span class="eyebrow">Experiência presencial</span>
+      <h2 style="margin-top:14px">Não é aula gravada. <span class="serif">Muita coisa acontece no intervalo do café.</span></h2>
+      <p class="lead" style="margin-top:16px">Dois dias na nossa sede, no centro de Curitiba, com sala equipada, material impresso e uma sala cheia de empresários da região no mesmo momento de decisão que o seu.</p>
+    </div>
+    <div class="exp-grid">
+      <figure class="g1 rv"><img src="img/eventos/evento-cheio-1600.webp" alt="Plateia em evento da Unyflex em Curitiba" loading="lazy"><figcaption>Eventos Unyflex em Curitiba</figcaption></figure>
+      <figure class="g2 rv"><img src="img/eventos/networking-800.webp" alt="Participantes conversando no networking" loading="lazy"><figcaption>Networking</figcaption></figure>
+      <figure class="rv"><img src="img/eventos/coffee-break-800.webp" alt="Mesa de coffee break" loading="lazy"><figcaption>Coffee break</figcaption></figure>
+      <figure class="rv"><img src="img/eventos/palestrante-no-palco-800.webp" alt="Professora em palco" loading="lazy"></figure>
+      <figure class="g5 rv"><img src="img/eventos/IMG_5994-800.webp" alt="Professor em sala de aula" loading="lazy"><figcaption>Aula prática</figcaption></figure>
+      <figure class="rv"><img src="img/eventos/IMG_6804-800.webp" alt="Participantes atentos em aula" loading="lazy"></figure>
+      <figure class="rv"><img src="img/eventos/alunos-em-aula-800.webp" alt="Alunos em aula" loading="lazy"></figure>
+    </div>
+    <div class="exp-points">
+      <div class="rv"><b>Coffee breaks nos intervalos</b><span>Pausas para recarregar e conversar com quem está na mesma jornada.</span></div>
+      <div class="rv"><b>Coquetel de encerramento</b><span>Quinta-feira termina com coquetel e networking com professores e empresários.</span></div>
+      <div class="rv"><b>Certificado de extensão</b><span>Emitido pela Faculdade Unypública, instituição credenciada pelo MEC.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- INVESTIMENTO -->
+<section class="pricing dark" id="investimento">
+  <div class="wrap">
+    <div class="rv" style="text-align:center">
+      <span class="eyebrow">Investimento</span>
+      <h2 style="margin-top:14px">Um canal de vendas novo <span class="serif">pelo preço de um curso.</span></h2>
+    </div>
+    <div class="plans">
+      <article class="plan rv">
+        <h3>Individual</h3><div class="who">Para o empresário ou o responsável comercial</div>
+        <div class="price"><small>R$</small><b>1.490</b></div>
+        <div class="cond">10x de R$ 149 no cartão</div>
+        <div class="per">ou R$ 1.341,00 no Pix (10% de desconto)</div>
+        <ul>
+          <li>2 dias de imersão presencial (16h)</li>
+          <li>Consultoria individual de 1 hora</li>
+          <li>Coffee breaks e coquetel de networking</li>
+          <li>Material didático</li>
+          <li>Certificado de extensão (MEC)</li>
+        </ul>
+        <a class="btn btn-ghost" href="#inscricao" data-plano="individual">Quero participar</a>
+      </article>
+      <article class="plan feat rv">
+        <span class="flag">Traga seu sócio</span>
+        <h3>2 participantes</h3><div class="who">Você e quem vai cuidar das licitações</div>
+        <div class="price"><small>R$</small><b>2.190</b></div>
+        <div class="cond">R$ 1.095 por participante</div>
+        <div class="per">Economia de R$ 790 em relação a duas inscrições individuais</div>
+        <ul>
+          <li>Tudo do plano individual, para 2 pessoas</li>
+          <li>Consultoria de 1 hora para a empresa</li>
+          <li>Os dois saem com o mesmo plano de ação</li>
+        </ul>
+        <a class="btn btn-gold" href="#inscricao" data-plano="dupla">Garantir 2 vagas <span class="arrow">→</span></a>
+      </article>
+      <article class="plan rv">
+        <span class="flag">Melhor custo por pessoa</span>
+        <h3>Equipe completa</h3><div class="who">5 participantes da mesma empresa</div>
+        <div class="price"><small>R$</small><b>3.990</b></div>
+        <div class="cond">R$ 798 por participante</div>
+        <div class="per">Economia de R$ 3.460 em relação a cinco inscrições individuais</div>
+        <ul>
+          <li>Tudo do plano individual, para 5 pessoas</li>
+          <li>Comercial, financeiro e jurídico alinhados</li>
+          <li>Ideal para estruturar a área de licitações</li>
+        </ul>
+        <a class="btn btn-ghost" href="#inscricao" data-plano="equipe5">Inscrever minha equipe</a>
+      </article>
+    </div>
+    <p class="pay-note">Vagas limitadas. Pagamento pelo CNPJ da empresa, com nota fiscal. Um consultor confirma as condições de pagamento pelo WhatsApp.</p>
+  </div>
+</section>
+
+<!-- PARA QUEM -->
+<section>
+  <div class="wrap">
+    <div class="rv" style="text-align:center">
+      <span class="eyebrow">Para quem é</span>
+      <h2 style="margin-top:14px">Esta imersão é para você se…</h2>
+    </div>
+    <div class="fit">
+      <div class="yes rv"><h3>É para você</h3><ul>
+        <li>sua empresa já vende produto ou serviço e está formalizada;</li>
+        <li>você nunca vendeu para órgão público, ou tentou e travou no caminho;</li>
+        <li>você quer reduzir a dependência do mercado privado;</li>
+        <li>você quer abrir uma carteira nova de clientes sem contratar vendedor.</li>
+      </ul></div>
+      <div class="no rv"><h3>Não é para você</h3><ul>
+        <li>se procura um curso jurídico teórico sobre a Lei de Licitações;</li>
+        <li>se a sua empresa ainda não está formalizada.</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section style="padding-top:0">
+  <div class="wrap">
+    <div class="rv" style="text-align:center"><span class="eyebrow">Perguntas frequentes</span><h2 style="margin-top:14px">Ainda com dúvida?</h2></div>
+    <div class="faq">
+      <details><summary>Preciso ter experiência com licitação?</summary><p>Não. A imersão foi construída justamente para quem nunca participou.</p></details>
+      <details><summary>Minha empresa é muito pequena. Vale a pena?</summary><p>Micro e pequenas empresas têm tratamento diferenciado nas contratações públicas. É o perfil principal da imersão.</p></details>
+      <details><summary>O Governo compra o que eu vendo?</summary><p>Provavelmente sim: a Administração compra praticamente tudo. Na consultoria individual você analisa exatamente isso com um especialista, olhando o seu produto e o seu mercado.</p></details>
+      <details><summary>Como funciona a consultoria de 1 hora?</summary><p>Depois da imersão, você escolhe um dos especialistas e agenda uma hora individual em até 30 dias. O foco é a sua empresa: o que você vende, quem compra, o que falta na documentação e por onde começar.</p></details>
+      <details><summary>Quais são os dias da imersão?</summary><p>Quarta-feira, 20 de janeiro, e quinta-feira, 21 de janeiro, dois dias completos na sede da Unyflex, no centro de Curitiba. A quinta termina com coquetel e networking.</p></details>
+      <details><summary>O certificado é reconhecido?</summary><p>Sim. Certificado de extensão universitária emitido pela Faculdade Unypública, instituição credenciada pelo MEC.</p></details>
+      <details><summary>Posso pagar pelo CNPJ da empresa?</summary><p>Sim, com nota fiscal emitida para a empresa.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- FINAL -->
+<section class="final dark">
+  <div class="final-bg" aria-hidden="true"></div>
+  <div class="wrap rv">
+    <span class="eyebrow">20 e 21 de janeiro · Curitiba · vagas limitadas</span>
+    <h2 style="margin-top:16px">Dois dias agora podem abrir um canal de vendas que a sua empresa vai usar <span class="serif">pelos próximos dez anos.</span></h2>
+    <p class="lead">Imersão completa, consultoria individual de 1 hora e um coquetel para fechar com quem decide.</p>
+    <div class="cta-row"><a class="btn btn-gold" href="#inscricao">Fazer minha pré-inscrição <span class="arrow">→</span></a><span class="cta-note">10x de R$ 149 ou R$ 1.341,00 no Pix</span></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© Unyflex · Faculdade Unypública. Imersão Seja Fornecedor para o Poder Público.</span>
+    <span>Curitiba, PR</span>
+  </div>
+</footer>
+
+<!-- STICKY MOBILE -->
+<div class="sticky" id="sticky">
+  <div><b>20 e 21 de janeiro</b>10x de R$ 149 · vagas limitadas</div>
+  <a class="btn btn-gold" href="#inscricao">Quero minha vaga</a>
+</div>
+
+<script>
+(function(){
+  // Nav sólida ao rolar + CTA fixo no celular
+  var nav=document.getElementById('nav'), sticky=document.getElementById('sticky'), form=document.getElementById('inscricao');
+  function onScroll(){
+    nav.classList.toggle('solid', window.scrollY>40);
+    var r=form.getBoundingClientRect();
+    sticky.classList.toggle('show', window.scrollY>500 && (r.bottom<0 || r.top>window.innerHeight));
+  }
+  window.addEventListener('scroll',onScroll,{passive:true}); onScroll();
+
+  // Revelar ao entrar na tela
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);}})},{threshold:.12});
+    document.querySelectorAll('.rv').forEach(function(el){io.observe(el)});
+  } else { document.querySelectorAll('.rv').forEach(function(el){el.classList.add('in')}); }
+
+  // Contagem regressiva até 20/01/2027, 08h (Brasília)
+  var alvo=new Date('2027-01-20T08:00:00-03:00').getTime();
+  function pad(n){return n<10?'0'+n:n}
+  function tick(){
+    var d=Math.max(0,alvo-Date.now());
+    document.getElementById('cd-d').textContent=Math.floor(d/864e5);
+    document.getElementById('cd-h').textContent=pad(Math.floor(d%864e5/36e5));
+    document.getElementById('cd-m').textContent=pad(Math.floor(d%36e5/6e4));
+  }
+  tick(); setInterval(tick,30000);
+
+  // Botões de plano já selecionam a opção no formulário
+  document.querySelectorAll('[data-plano]').forEach(function(a){
+    a.addEventListener('click',function(){document.getElementById('f-plano').value=a.getAttribute('data-plano');});
+  });
+
+  // UTMs e fbclid lidos da URL no momento do envio
+  var f=document.getElementById('leadForm');
+  function fillTracking(){
+    var q=new URLSearchParams(window.location.search);
+    ['utm_source','utm_medium','utm_campaign','utm_id','utm_term','utm_content','fbclid'].forEach(function(k){
+      if(f.elements[k]) f.elements[k].value=q.get(k)||'';
+    });
+  }
+
+  // Máscaras simples
+  var w=document.getElementById('f-whats');
+  w.addEventListener('input',function(){
+    var v=w.value.replace(/\D/g,'').slice(0,11);
+    w.value=v.length>10?v.replace(/(\d{2})(\d{5})(\d{0,4})/,'($1) $2-$3'):v.replace(/(\d{0,2})(\d{0,4})(\d{0,4})/,function(m,a,b,c){return (a?'('+a:'')+(a.length==2?') ':'')+b+(c?'-'+c:'')});
+  });
+  var c=document.getElementById('f-cnpj');
+  c.addEventListener('input',function(){
+    var v=c.value.replace(/\D/g,'').slice(0,14);
+    c.value=v.replace(/^(\d{2})(\d)/,'$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d)/,'.$1/$2').replace(/(\d{4})(\d)/,'$1-$2');
+  });
+
+  function cnpjValido(v){
+    v=v.replace(/\D/g,''); if(v.length!==14||/^(\d)\1+$/.test(v)) return false;
+    function dv(b){var s=0,p=b.length-7;for(var i=0;i<b.length;i++){s+=b[i]*p--;if(p<2)p=9;}var r=s%11;return r<2?0:11-r;}
+    var b=v.slice(0,12).split('').map(Number), d1=dv(b); b.push(d1); var d2=dv(b);
+    return d1==v[12] && d2==v[13];
+  }
+  function setErr(id,bad){document.getElementById(id).closest('.field').classList.toggle('err',bad);return bad;}
+
+  f.addEventListener('input',function(e){var fl=e.target.closest('.field'); if(fl) fl.classList.remove('err');});
+  f.addEventListener('submit',function(e){
+    var erros=0;
+    erros+=setErr('f-nome', f.nome.value.trim().length<3);
+    erros+=setErr('f-whats', f.whatsapp.value.replace(/\D/g,'').length<10);
+    erros+=setErr('f-email', !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.value.trim()));
+    erros+=setErr('f-empresa', f.empresa.value.trim().length<2);
+    erros+=setErr('f-cidade', f.cidade.value.trim().length<2);
+    erros+=setErr('f-cnpj', f.cnpj.value.trim()!=='' && !cnpjValido(f.cnpj.value));
+    if(erros){ e.preventDefault(); var p=f.querySelector('.field.err input, .field.err select'); if(p) p.focus(); return; }
+    fillTracking();
+    // Protótipo: sem backend, mostra a confirmação na própria página.
+    // Na versão Laravel o form faz POST normal e redireciona para a página de obrigado (onde dispara fbq('track','Lead')).
+    if(f.getAttribute('action')==='#'){
+      e.preventDefault();
+      document.getElementById('formArea').style.display='none';
+      document.getElementById('formOk').style.display='block';
+    }
+  });
+})();
+</script>
+</body>
+</html>

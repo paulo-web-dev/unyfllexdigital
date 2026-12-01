@@ -78,7 +78,11 @@ class LeadService
         }
     }
 
-    /** Depois do enriquecimento: CNPJ inativo → perdido; score recalculado. */
+    /**
+     * Depois do enriquecimento: CNPJ inativo → perdido; score recalculado.
+     * Lead de origem "lp" NÃO vira perdido (a pessoa pediu contato e pode ter digitado o CNPJ
+     * errado): mantém a etapa, ganha uma nota e a ficha mostra o alerta "CNPJ informado está inativo".
+     */
     public function aposEnriquecimento(Empresa $empresa): void
     {
         if (! Instalacao::tem('forn_leads')) {
@@ -90,7 +94,14 @@ class LeadService
         }
         $lead->setRelation('empresa', $empresa);
         if ($empresa->estaAtiva() === false && ! in_array($lead->etapa, Lead::ETAPAS_FECHADAS, true)) {
-            $this->mudarEtapa($lead, 'perdido', null, 'CNPJ inativo');
+            if ($lead->ehDaLp()) {
+                $texto = 'CNPJ informado na LP está '.mb_strtolower((string) $empresa->situacao_cadastral).' na Receita. A etapa foi mantida: confirme o CNPJ com o contato.';
+                if (! LeadAtividade::where('lead_id', $lead->id)->where('tipo', 'nota')->where('descricao', $texto)->exists()) {
+                    LeadAtividade::create(['lead_id' => $lead->id, 'usuario_id' => null, 'tipo' => 'nota', 'descricao' => $texto, 'concluido_em' => now()]);
+                }
+            } else {
+                $this->mudarEtapa($lead, 'perdido', null, 'CNPJ inativo');
+            }
         }
         $this->score->recalcular($lead);
     }

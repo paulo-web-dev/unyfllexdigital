@@ -25,6 +25,7 @@ class ConfiguracaoController extends Controller
         'telefone' => 'Tem telefone válido',
         'recente_60d' => 'Participou nos últimos 60 dias',
         'perdeu_recente_ata' => 'Inabilitada/desclassificada recentemente (ata)',
+        'origem_lp' => 'Pré-inscrição na LP (demanda ativa)',
     ];
 
     public function index(ConfigService $config, EnriquecimentoService $enriquecimento)
@@ -52,7 +53,7 @@ class ConfiguracaoController extends Controller
         $regrasPesos = [];
         foreach (array_keys(self::PESOS) as $k) {
             // Peso da Fase 3B é opcional no envio (formulário antigo mantém o valor atual).
-            $regrasPesos["pesos.{$k}"] = [$k === 'perdeu_recente_ata' ? 'nullable' : 'required', 'integer', 'min:0', 'max:100'];
+            $regrasPesos["pesos.{$k}"] = [in_array($k, ['perdeu_recente_ata', 'origem_lp'], true) ? 'nullable' : 'required', 'integer', 'min:0', 'max:100'];
         }
         $dados = $request->validate($regrasPesos + [
             'motivos_perda' => ['required', 'string', 'max:3000'],
@@ -63,6 +64,7 @@ class ConfiguracaoController extends Controller
             'enriquecer_ufs.*' => [Rule::in(array_keys(ConsultaService::UFS))],
             'sede_uf' => ['required', Rule::in(array_keys(ConsultaService::UFS))],
             'sede_codigo_ibge' => ['required', 'digits:7'],
+            'sede_municipio_nome' => ['nullable', 'string', 'max:120'],
             'atas_amostra_percentual' => ['nullable', 'integer', 'min:0', 'max:100'],
             'atas_confianca_minima' => ['nullable', 'integer', 'min:0', 'max:100'],
             'atas_sistemas_pular' => ['nullable', 'string', 'max:2000'],
@@ -98,6 +100,7 @@ class ConfiguracaoController extends Controller
             'enriquecer_ufs' => array_values($dados['enriquecer_ufs'] ?? []),
             'sede_uf' => $dados['sede_uf'],
             'sede_codigo_ibge' => $dados['sede_codigo_ibge'],
+            'sede_municipio_nome' => trim((string) ($dados['sede_municipio_nome'] ?? '')) ?: $config->get('sede_municipio_nome'),
         ] + (Instalacao::fase3() ? [
             'atas_automatico' => $request->boolean('atas_automatico'),
             'atas_amostra_percentual' => (int) ($dados['atas_amostra_percentual'] ?? $config->get('atas_amostra_percentual')),
