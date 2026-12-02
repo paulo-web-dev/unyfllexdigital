@@ -46,6 +46,12 @@ return [
             'driver' => 'session',
             'provider' => 'fornecedores',
         ],
+
+        // Ambiente Dados Gerenciais Unyflex Digital (tabela própria dg_usuarios; não usa users/power).
+        'dados' => [
+            'driver' => 'session',
+            'provider' => 'dados',
+        ],
     ],
 
     /*
@@ -74,6 +80,11 @@ return [
         'fornecedores' => [
             'driver' => 'eloquent',
             'model' => App\Models\Fornecedores\Usuario::class,
+        ],
+
+        'dados' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\DadosGerenciais\Usuario::class,
         ],
 
         // 'users' => [
@@ -112,6 +123,13 @@ return [
         'fornecedores' => [
             'provider' => 'fornecedores',
             'table' => 'forn_password_resets',
+            'expire' => 60,
+            'throttle' => 60,
+        ],
+
+        'dados' => [
+            'provider' => 'dados',
+            'table' => 'dg_password_resets',
             'expire' => 60,
             'throttle' => 60,
         ],

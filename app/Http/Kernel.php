@@ -62,6 +62,9 @@ class Kernel extends HttpKernel
         'amai.papel' => \App\Http\Middleware\AmaiPapel::class,
         'forn.auth'  => \App\Http\Middleware\Fornecedores\Autenticar::class,
         'forn.papel' => \App\Http\Middleware\Fornecedores\Papel::class,
+        // Dados Gerenciais Unyflex Digital (guard "dados")
+        'dg.auth'    => \App\Http\Middleware\DadosGerenciais\Autenticar::class,
+        'dg.papel'   => \App\Http\Middleware\DadosGerenciais\Papel::class,
         'auth.basic' => \Illuminate\Auth\Middleware\AuthenticateWithBasicAuth::class,
         'auth.session' => \Illuminate\Session\Middleware\AuthenticateSession::class,
         'cache.headers' => \Illuminate\Http\Middleware\SetCacheHeaders::class,

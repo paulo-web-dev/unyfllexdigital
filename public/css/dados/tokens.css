@@ -1,0 +1,72 @@
+/* ==========================================================================
+   Dados Gerenciais Unyflex Digital — tokens (identidade verde)
+   Fonte: docs/dados-gerenciais/CONTEXTO_DADOS_GERENCIAIS.md §3
+   Azul = Unyflex Digital; dourado = Fornecedores; verde = Dados Gerenciais.
+   ========================================================================== */
+:root {
+  /* Verde esmeralda (marca) */
+  --dg-green-800: #084A2F;
+  --dg-green-700: #0B5D3B;
+  --dg-green-600: #0F7A4C;
+  --dg-green-500: #12915A;
+  --dg-green-400: #3DAE78;
+  --dg-green-300: #6ACB9B;
+  --dg-green-100: #E3F5EB;
+  --dg-green-50:  #F1FAF5;
+  --dg-green-grad: linear-gradient(135deg, #6ACB9B 0%, #12915A 50%, #0B5D3B 100%);
+
+  /* Tinta (escuros) */
+  --dg-ink-900: #0E1512;
+  --dg-ink-800: #16211C;
+  --dg-ink-700: #22302A;
+  --dg-ink-600: #31423A;
+
+  /* Superfícies e texto */
+  --dg-surface: #F4F8F5;
+  --dg-card: #FFFFFF;
+  --dg-text: #1D2923;
+  --dg-muted: #647369;
+  --dg-border: #DFE9E3;
+  --dg-border-strong: #C7D7CD;
+
+  /* Sobre fundo escuro */
+  --dg-on-dark: #E4EDE8;
+  --dg-on-dark-muted: #8FA298;
+
+  /* Semânticas. "Sucesso" é TEAL (não o verde da marca) e sempre vem com ícone. */
+  --dg-success: #0E7C86;
+  --dg-success-bg: #E0F3F4;
+  --dg-warning: #B4690E;
+  --dg-warning-bg: #FDF1DF;
+  --dg-danger: #C0392B;
+  --dg-danger-bg: #FBE7E4;
+  --dg-info: #2F6FB3;
+  --dg-info-bg: #E6EFF9;
+  --dg-neutral: #5F6B65;
+  --dg-neutral-bg: #EDF1EE;
+
+  /* Gráficos: Unyflex sempre no verde da marca; concorrentes em neutros. */
+  --dg-chart-unyflex: #12915A;
+  --dg-chart-1: #4B5A53;
+  --dg-chart-2: #7C8A83;
+  --dg-chart-3: #A3AFA9;
+  --dg-chart-4: #C4CDC8;
+  --dg-chart-pf: #D9B26F;
+
+  /* Forma */
+  --dg-radius-sm: 8px;
+  --dg-radius: 12px;
+  --dg-radius-lg: 18px;
+  --dg-shadow-sm: 0 1px 2px rgba(14, 21, 18, .05);
+  --dg-shadow: 0 1px 2px rgba(14, 21, 18, .04), 0 8px 24px -12px rgba(14, 21, 18, .16);
+  --dg-shadow-green: 0 6px 20px -8px rgba(18, 145, 90, .55);
+
+  /* Tipografia */
+  --dg-font: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --dg-font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --dg-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Layout */
+  --dg-sidebar-w: 264px;
+  --dg-topbar-h: 64px;
+}

@@ -38,6 +38,20 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(30)->by('forn-n8n-ip:'.$request->ip());
         });
 
+        // Callbacks do n8n do ambiente Dados Gerenciais (/api/n8n/dados/*). Mesma lógica do
+        // "forn-n8n": com o segredo correto, balde alto pela chave do segredo; sem ele, 30/min por IP.
+        RateLimiter::for('dg-n8n', function (Request $request) {
+            $segredo = (string) config('dados_gerenciais.n8n.secret', '');
+            $recebido = (string) $request->header('X-Webhook-Secret', '');
+
+            if ($segredo !== '' && $recebido !== '' && hash_equals($segredo, $recebido)) {
+                return Limit::perMinute((int) config('dados_gerenciais.n8n.rate_limit', 600))
+                    ->by('dg-n8n:'.hash('sha256', $segredo));
+            }
+
+            return Limit::perMinute(30)->by('dg-n8n-ip:'.$request->ip());
+        });
+
         // POST da pré-inscrição da LP "Seja Fornecedor": 5 envios por minuto por IP.
         RateLimiter::for('lp-sejafornecedor', function (Request $request) {
             return Limit::perMinute((int) config('lp_sejafornecedor.limite_por_minuto', 5))

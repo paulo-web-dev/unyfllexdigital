@@ -41,6 +41,91 @@ use App\Http\Controllers\WebhookController;
 use Illuminate\Support\Facades\Route;
 
 // ══════════════════════════════════════════════════════════════════════════
+// DADOS GERENCIAIS UNYFLEX DIGITAL — ambiente isolado (guard "dados", tabelas dg_*)
+// Especificação: docs/dados-gerenciais/CONTEXTO_DADOS_GERENCIAIS.md
+// Sem DADOS_DOMAIN → prefixo /dados. Com domínio → Route::domain(), sem prefixo.
+// Fica NO TOPO pelo mesmo motivo do Fornecedores (modo domínio casa antes das rotas sem domínio).
+// Todos os nomes começam com "dg." (nenhum colide com o restante). O papel "consulta" só
+// alcança rotas GET: toda escrita fica atrás de dg.papel:admin,gestor ou dg.papel:admin.
+// ══════════════════════════════════════════════════════════════════════════
+$dgRotas = Route::name('dg.');
+if ($dgDominio = config('dados_gerenciais.domain')) {
+    $dgRotas->domain($dgDominio);
+} else {
+    $dgRotas->prefix(config('dados_gerenciais.prefix', 'dados'));
+}
+$dgRotas->group(function () {
+    $d = 'App\\Http\\Controllers\\DadosGerenciais\\';
+
+    // Autenticação (guard dados)
+    Route::get('/login', [$d.'AuthController', 'showLogin'])->name('login');
+    Route::post('/login', [$d.'AuthController', 'login'])->name('login.submit');
+    Route::get('/esqueci-senha', [$d.'AuthController', 'showForgotPassword'])->name('password.request');
+    Route::post('/esqueci-senha', [$d.'AuthController', 'sendResetLink'])->name('password.email');
+    Route::get('/redefinir-senha/{token}', [$d.'AuthController', 'showResetPassword'])->name('password.reset');
+    Route::post('/redefinir-senha', [$d.'AuthController', 'resetPassword'])->name('password.update');
+
+    Route::middleware('dg.auth')->group(function () use ($d) {
+        Route::post('/logout', [$d.'AuthController', 'logout'])->name('logout');
+        Route::get('/', [$d.'DashboardController', 'index'])->name('dashboard');
+
+        // Leitura — todos os papéis (inclusive consulta)
+        Route::get('/municipios', [$d.'MunicipioController', 'index'])->name('municipios.index');
+        Route::get('/municipios/buscar', [$d.'MunicipioController', 'buscar'])->name('municipios.buscar');
+        Route::get('/municipios/{municipio}', [$d.'MunicipioController', 'show'])->name('municipios.show')->where('municipio', '[0-9]{7}');
+        Route::get('/contratacoes', [$d.'ContratacaoController', 'index'])->name('contratacoes.index');
+        Route::get('/contratacoes/{contratacao}', [$d.'ContratacaoController', 'show'])->name('contratacoes.show')->whereNumber('contratacao');
+        Route::get('/contratos/{contrato}', [$d.'ContratacaoController', 'contrato'])->name('contratos.show')->whereNumber('contrato');
+        Route::get('/fornecedores', [$d.'FornecedorController', 'index'])->name('fornecedores.index');
+        Route::get('/fornecedores/{fornecedor}', [$d.'FornecedorController', 'show'])->name('fornecedores.show')->whereNumber('fornecedor');
+        Route::get('/mercado', $d.'EmConstrucaoController')->name('mercado')->defaults('modulo', 'mercado');
+
+        // Escrita e operação — admin e gestor
+        Route::middleware('dg.papel:admin,gestor')->group(function () use ($d) {
+            Route::put('/municipios/{municipio}', [$d.'MunicipioController', 'update'])->name('municipios.update')->where('municipio', '[0-9]{7}');
+            Route::put('/orgaos/{orgao}', [$d.'MunicipioController', 'updateOrgao'])->name('orgaos.update')->whereNumber('orgao');
+            Route::post('/contratacoes/{contratacao}/reclassificar', [$d.'ContratacaoController', 'reclassificar'])->name('contratacoes.reclassificar')->whereNumber('contratacao');
+            Route::put('/contratacoes/{contratacao}/interno', [$d.'ContratacaoController', 'interno'])->name('contratacoes.interno')->whereNumber('contratacao');
+            Route::post('/contratos/{contrato}/reclassificar', [$d.'ContratacaoController', 'reclassificarContrato'])->name('contratos.reclassificar')->whereNumber('contrato');
+            Route::post('/fornecedores/{fornecedor}/concorrente', [$d.'FornecedorController', 'concorrente'])->name('fornecedores.concorrente')->whereNumber('fornecedor');
+
+            Route::get('/coletas', [$d.'ColetaController', 'index'])->name('coletas.index');
+            Route::post('/coletas', [$d.'ColetaController', 'store'])->name('coletas.store');
+            Route::post('/coletas/clientes', [$d.'ColetaController', 'clientes'])->name('coletas.clientes');
+            Route::get('/coletas/{coleta}', [$d.'ColetaController', 'show'])->name('coletas.show')->whereNumber('coleta');
+            Route::post('/coletas/{coleta}/retomar', [$d.'ColetaController', 'retomar'])->name('coletas.retomar')->whereNumber('coleta');
+            Route::post('/coletas/{coleta}/reprocessar', [$d.'ColetaController', 'reprocessar'])->name('coletas.reprocessar')->whereNumber('coleta');
+            Route::post('/coletas/{coleta}/cancelar', [$d.'ColetaController', 'cancelar'])->name('coletas.cancelar')->whereNumber('coleta');
+
+            Route::get('/execucoes', [$d.'ExecucaoController', 'index'])->name('execucoes.index');
+            Route::get('/execucoes/{execucao}', [$d.'ExecucaoController', 'show'])->name('execucoes.show')->whereNumber('execucao');
+        });
+
+        // Administração — só admin
+        Route::middleware('dg.papel:admin')->group(function () use ($d) {
+            Route::get('/integracoes', [$d.'IntegracaoController', 'index'])->name('integracoes');
+            Route::post('/integracoes/testar/{alvo}', [$d.'IntegracaoController', 'testar'])->name('integracoes.testar')->whereIn('alvo', ['n8n', 'pncp']);
+
+            Route::get('/usuarios', [$d.'UsuarioController', 'index'])->name('usuarios.index');
+            Route::get('/usuarios/novo', [$d.'UsuarioController', 'create'])->name('usuarios.create');
+            Route::post('/usuarios', [$d.'UsuarioController', 'store'])->name('usuarios.store');
+            Route::get('/usuarios/{usuario}/editar', [$d.'UsuarioController', 'edit'])->name('usuarios.edit')->whereNumber('usuario');
+            Route::put('/usuarios/{usuario}', [$d.'UsuarioController', 'update'])->name('usuarios.update')->whereNumber('usuario');
+
+            Route::get('/configuracoes', [$d.'ConfiguracaoController', 'index'])->name('configuracoes');
+            Route::post('/configuracoes/cnpjs', [$d.'ConfiguracaoController', 'storeCnpj'])->name('configuracoes.cnpjs.store');
+            Route::post('/configuracoes/cnpjs/{cnpj}/alternar', [$d.'ConfiguracaoController', 'alternarCnpj'])->name('configuracoes.cnpjs.alternar')->whereNumber('cnpj');
+            Route::delete('/configuracoes/cnpjs/{cnpj}', [$d.'ConfiguracaoController', 'destroyCnpj'])->name('configuracoes.cnpjs.destroy')->whereNumber('cnpj');
+            Route::post('/configuracoes/regras', [$d.'ConfiguracaoController', 'storeRegra'])->name('configuracoes.regras.store');
+            Route::put('/configuracoes/regras/{regra}', [$d.'ConfiguracaoController', 'updateRegra'])->name('configuracoes.regras.update')->whereNumber('regra');
+            Route::post('/configuracoes/regras/{regra}/alternar', [$d.'ConfiguracaoController', 'alternarRegra'])->name('configuracoes.regras.alternar')->whereNumber('regra');
+            Route::delete('/configuracoes/regras/{regra}', [$d.'ConfiguracaoController', 'destroyRegra'])->name('configuracoes.regras.destroy')->whereNumber('regra');
+            Route::post('/configuracoes/reaplicar', [$d.'ConfiguracaoController', 'reaplicar'])->name('configuracoes.reaplicar');
+        });
+    });
+});
+
+// ══════════════════════════════════════════════════════════════════════════
 // FORNECEDORES UNYFLEX DIGITAL — ambiente isolado (guard "fornecedores", tabelas forn_*)
 // Especificação: docs/fornecedores/CONTEXTO_FORNECEDORES.md
 // Sem FORNECEDORES_DOMAIN → prefixo /fornecedores. Com domínio → Route::domain(), sem prefixo.

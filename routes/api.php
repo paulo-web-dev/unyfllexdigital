@@ -74,6 +74,21 @@ Route::post('/n8n/social/due', [SocialPublisherController::class, 'due'])
 Route::post('/n8n/social/publicado', [SocialPublisherController::class, 'publicado'])
     ->name('api.social.publicado');
 
+// ── Dados Gerenciais Unyflex Digital — callbacks do workflow n8n coleta-municipio ──
+// Sem CSRF (grupo 'api'); header X-Webhook-Secret validado com hash_equals no controller.
+// Segredo vazio na config (DADOS_N8N_SECRET) = 503: falha fechado.
+// Limite próprio (limiter "dg-n8n" em RouteServiceProvider) no lugar do throttle:api.
+Route::prefix('n8n/dados')->name('api.dg.')
+    ->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class.':api')
+    ->middleware('throttle:dg-n8n')
+    ->group(function () {
+    $c = \App\Http\Controllers\DadosGerenciais\Api\CallbackColetaController::class;
+    Route::post('/lote', [$c, 'lote'])->name('lote');
+    Route::get('/coletas/{coleta}/orgaos', [$c, 'orgaos'])->name('orgaos')->whereNumber('coleta');
+    Route::post('/concluida', [$c, 'concluida'])->name('concluida');
+    Route::post('/erro', [$c, 'erro'])->name('erro');
+});
+
 // ── Fornecedores Unyflex Digital — callbacks do workflow n8n busca-pncp ──
 // Sem CSRF (grupo 'api'); header X-Webhook-Secret validado com hash_equals no controller.
 // Segredo vazio na config (FORNECEDORES_N8N_SECRET) = 503: falha fechado.
