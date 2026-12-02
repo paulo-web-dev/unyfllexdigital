@@ -462,6 +462,37 @@ let _pollingTimer   = null;
 let _countdownTimer = null;
 let _currentPaymentId = null;
 
+// ── Meta Pixel (o init/PageView fica em layouts/site) ─────────────────────
+// InitiateCheckout uma vez ao abrir o checkout com itens; Purchase só com o
+// pagamento confirmado (cartão aprovado ou PIX/boleto confirmado no polling).
+// eventID = id do pagamento no Asaas, pronto para deduplicar com a API de Conversões.
+let _pixelCheckoutEnviado = false;
+let _pixelItens = [];
+
+function pixelDados(itens) {
+  return {
+    value:        Number(itens.reduce((s, i) => s + i.valor, 0).toFixed(2)),
+    currency:     'BRL',
+    content_ids:  itens.map(i => String(i.id)),
+    content_type: 'product',
+    num_items:    itens.length,
+  };
+}
+
+function pixelInitiateCheckout(itens) {
+  if (_pixelCheckoutEnviado || !itens.length || typeof fbq !== 'function') return;
+  _pixelCheckoutEnviado = true;
+  fbq('track', 'InitiateCheckout', pixelDados(itens));
+}
+
+function pixelPurchase(paymentId) {
+  if (!_pixelItens.length || typeof fbq !== 'function') return;
+  const chave = 'uny_px_purchase_' + (paymentId || '');
+  try { if (paymentId && sessionStorage.getItem(chave)) return; } catch (e) {}
+  fbq('track', 'Purchase', pixelDados(_pixelItens), paymentId ? { eventID: String(paymentId) } : undefined);
+  try { if (paymentId) sessionStorage.setItem(chave, '1'); } catch (e) {}
+}
+
 function fmt(val) {
   return 'R$ ' + (Number(val) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
@@ -518,6 +549,7 @@ function renderCheckout() {
   document.getElementById('btnFinalizarLabel').textContent = `Finalizar pedido — ${fmt(total)}`;
 
   buildParcelas(total);
+  pixelInitiateCheckout(itens);
 
   listEl.innerHTML = itens.map(item => `
     <div class="checkout-item-row" data-item-id="${item.id}">
@@ -648,6 +680,7 @@ async function verificarStatus(paymentId) {
         badge.innerHTML = '<span style="width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block;"></span> Pagamento confirmado!';
       }
 
+      pixelPurchase(paymentId);
       if (window.UnyCart) UnyCart.clear?.();
       mostrarModal('Pagamento confirmado! 🎉', 'Seu acesso foi liberado. Redirecionando...');
       setTimeout(() => { window.location.href = data.redirect ?? '{{ route('dashboard') }}'; }, 2500);
@@ -728,6 +761,7 @@ async function finalizarPedido() {
   const lbl = document.getElementById('btnFinalizarLabel');
   btn.disabled    = true;
   lbl.textContent = 'Processando…';
+  _pixelItens     = itens;
 
   try {
     const res  = await fetch('{{ route('checkout.processar') }}', {
@@ -822,8 +856,10 @@ async function finalizarPedido() {
 
     // ── Sucesso CARTÃO ───────────────────────────────────────────────────
     else if (metodoPagamento === 'CREDIT_CARD') {
+      if (data.aprovado) pixelPurchase(data.payment_id);
       if (window.UnyCart) UnyCart.clear?.();
-      window.location.href = '{{ route('compra.realizada') }}';
+      // Pequena espera para o pixel sair antes de trocar de página.
+      setTimeout(() => { window.location.href = '{{ route('compra.realizada') }}'; }, 400);
     }
 
   } catch (e) {

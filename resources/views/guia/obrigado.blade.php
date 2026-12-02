@@ -4,8 +4,8 @@
 
 @push('styles')
 <meta name="robots" content="noindex">
-{{-- META PIXEL — evento de conversao (Lead). Descomente junto com o bloco base. --}}
-{{-- <script> if (typeof fbq !== 'undefined') { fbq('track','Lead'); } </script> --}}
+{{-- META PIXEL — evento de conversao (Lead); o pixel base fica em layouts/site. --}}
+<script> if (typeof fbq !== 'undefined') { fbq('track','Lead'); } </script>
 <style>
   .ty-card{background:radial-gradient(70% 120% at 90% 0%, rgba(0,163,255,0.18), transparent 60%),linear-gradient(160deg,#0F1726,#050A18);border:1px solid var(--line-2);border-radius:var(--r-xl);padding:34px;box-shadow:var(--shadow-lg);text-align:center}
   .ty-check{width:74px;height:74px;border-radius:50%;background:rgba(0,200,120,0.16);border:2px solid var(--success);display:flex;align-items:center;justify-content:center;margin:0 auto 20px}
