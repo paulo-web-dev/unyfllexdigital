@@ -333,3 +333,10 @@ Fonte única dos fatos: `docs/fornecedores/FATOS_IMERSAO_SEJAFORNECEDOR.md` → 
 **Lead:** ficha com botão "Gerar proposta" e bloco "Propostas" (mais recente em destaque, "aberta 3x, última hoje 14:20", histórico). Lead com proposta emitida não pode ser excluído (rascunhos saem junto). Na mesclagem, as propostas vão para o lead que fica e as vendas são recalculadas.
 
 **LP:** professores, mentores (4 cards; Gabriela também como mentora), datas, horário, endereço, consultoria, regras e preços vêm da fonte única; Pix e 10x calculados para os três planos. O protótipo `docs/fornecedores/lp-sejafornecedor/index.html` foi atualizado com os mesmos textos (a bateria `lp` compara a página inteira). Contagem regressiva até 20/01/2027 às 9h.
+
+## 16. Variáveis de ambiente do container x `.env` (02/12/2026)
+
+Variável que **já existia no ambiente quando o container foi criado** tem prioridade sobre o `.env` (o Laravel/phpdotenv não sobrescreve variável de ambiente já definida). Mudar o valor no `.env` não adianta: crie uma variável com **nome novo** e leia as duas no config, com a nova primeiro.
+
+- **Caso real:** em produção o container nasceu com `ASAAS_WEBHOOK_TOKEN` vazio, e o webhook `POST /webhooks/asaas` aceitava qualquer chamada. `config/asaas.php` passou a ler `env('ASAAS_WEBHOOK_TOKEN_V2') ?: env('ASAAS_WEBHOOK_TOKEN')`. Preencha `ASAAS_WEBHOOK_TOKEN_V2` no `.env` com o mesmo token cadastrado no webhook do painel do Asaas e rode `php artisan config:cache`.
+- Para conferir sem expor o valor: `php artisan tinker --execute="echo strlen(config('asaas.webhook_token'));"` (0 = vazio).
