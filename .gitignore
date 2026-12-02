@@ -17,3 +17,6 @@ yarn-error.log
 /.fleet
 /.idea
 /.vscode
+
+# Protótipos entregues em zip (o protótipo fica versionado como proposta.html + img/)
+docs/fornecedores/*.zip

@@ -110,6 +110,7 @@ class LeadVinculoService
             $atividades = LeadAtividade::where('lead_id', $origem->id)->pluck('id')->all();
             $itens = RotaItem::where('lead_id', $origem->id)->get();
             $inscricoes = LpInscricao::where('lead_id', $origem->id)->pluck('id')->all();
+            $propostas = Instalacao::propostas() ? \App\Models\Fornecedores\Proposta::where('lead_id', $origem->id)->pluck('id')->all() : [];
 
             // ---- snapshot ANTES de qualquer alteração
             $snapshot = [
@@ -127,6 +128,7 @@ class LeadVinculoService
                     'atividades_movidas' => $atividades,
                     'rota_itens' => $itens->map(fn ($i) => $i->only(['id', 'rota_id', 'ordem', 'status', 'motivo_inclusao', 'atividade_id']))->all(),
                     'inscricoes_lp' => $inscricoes,
+                    'propostas' => $propostas,
                 ],
             ];
             $ex = Execucao::create([
@@ -138,6 +140,9 @@ class LeadVinculoService
             // ---- atividades, inscrições, etiquetas
             LeadAtividade::where('lead_id', $origem->id)->update(['lead_id' => $destino->id]);
             LpInscricao::where('lead_id', $origem->id)->update(['lead_id' => $destino->id, 'empresa_id' => $destino->empresa_id]);
+            if ($propostas) {
+                \App\Models\Fornecedores\Proposta::whereIn('id', $propostas)->update(['lead_id' => $destino->id]);
+            }
             foreach ($origem->etiquetas as $et) {
                 $destino->etiquetar($et->etiqueta, $autor->id);
             }
@@ -189,6 +194,9 @@ class LeadVinculoService
             ]);
 
             $this->atividades->recalcularProximaAcao($destino);
+            if ($propostas) {
+                app(PropostaService::class)->recalcularVendas($destino->fresh());
+            }
             $this->score->recalcular($destino->fresh());
 
             $ex->resumo = json_encode($snapshot + ['resultado' => [

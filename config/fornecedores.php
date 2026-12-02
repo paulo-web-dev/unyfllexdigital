@@ -131,6 +131,17 @@ return [
     // Busca "em_andamento" sem lote há mais que isto aparece como travada.
     'busca_travada_minutos' => 30,
 
+    // PDF das propostas (008). "gotenberg" = Chromium em contêiner (FORNECEDORES_GOTENBERG_URL, ex.: http://gotenberg:3000);
+    // "navegador" = sem servidor de PDF: o botão abre a versão de impressão e a pessoa salva como PDF.
+    // Driver gotenberg sem URL configurada também cai no modo navegador.
+    'pdf' => [
+        'driver' => env('FORNECEDORES_PDF_DRIVER', 'navegador'),
+        'gotenberg_url' => env('FORNECEDORES_GOTENBERG_URL', ''),
+        'timeout' => (int) env('FORNECEDORES_GOTENBERG_TIMEOUT', 60),
+        // Acima disso o PDF é guardado, mas a falha é registrada (meta: caber no WhatsApp com folga).
+        'max_bytes' => 3 * 1024 * 1024,
+    ],
+
     'papeis' => [
         'admin' => 'Administrador',
         'gestor' => 'Gestor',

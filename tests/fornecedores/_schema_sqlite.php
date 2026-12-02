@@ -182,4 +182,38 @@ function forn_schema_sqlite(int $fase): void
         $t->string('status')->default('recebida'); $t->string('erro', 500)->nullable(); $t->unsignedBigInteger('lead_id')->nullable();
         $t->unsignedBigInteger('empresa_id')->nullable(); $t->boolean('lead_novo')->default(false); $t->timestamps();
     });
+
+    if ($fase < 6) {
+        return;
+    }
+
+    // ---- Propostas (008)
+    $s->table('forn_leads', function (Blueprint $t) {
+        $t->unsignedSmallInteger('inscricoes_vendidas')->default(0); $t->decimal('valor_vendido', 12, 2)->nullable();
+    });
+    $s->create('forn_propostas', function (Blueprint $t) {
+        $t->id(); $t->string('numero', 20)->nullable()->unique(); $t->char('token', 48)->nullable()->unique();
+        $t->unsignedBigInteger('lead_id'); $t->unsignedBigInteger('consultor_id'); $t->unsignedBigInteger('criado_por')->nullable();
+        $t->string('status')->default('rascunho'); $t->string('contato_ac', 150)->nullable(); $t->unsignedSmallInteger('participantes');
+        $t->text('participantes_nomes')->nullable();
+        $t->decimal('valor_tabela', 12, 2); $t->decimal('desconto_percentual', 5, 2)->default(0); $t->decimal('desconto_valor', 12, 2)->default(0);
+        $t->decimal('valor_final', 12, 2); $t->decimal('valor_pix', 12, 2); $t->unsignedTinyInteger('parcelas')->default(10); $t->decimal('valor_parcela', 12, 2);
+        $t->date('validade'); $t->string('observacao', 300)->nullable(); $t->json('snapshot')->nullable();
+        $t->string('aprovacao_status')->default('nao_requer'); $t->string('aprovacao_obs', 500)->nullable(); $t->unsignedBigInteger('aprovado_por')->nullable();
+        $t->timestamp('aprovado_em')->nullable(); $t->string('pdf_caminho')->nullable(); $t->unsignedInteger('pdf_bytes')->nullable(); $t->timestamp('pdf_gerado_em')->nullable();
+        foreach (['emitida_em', 'enviada_em', 'aceita_em', 'paga_em'] as $c) {
+            $t->timestamp($c)->nullable();
+        }
+        $t->decimal('valor_pago', 12, 2)->nullable(); $t->string('forma_pagamento', 20)->nullable(); $t->timestamp('recusada_em')->nullable();
+        $t->string('motivo_recusa', 500)->nullable(); $t->timestamp('cancelada_em')->nullable(); $t->timestamp('expirada_em')->nullable();
+        $t->unsignedInteger('visualizacoes')->default(0); $t->timestamp('primeira_visualizacao_em')->nullable(); $t->timestamp('ultima_visualizacao_em')->nullable();
+        $t->timestamps();
+    });
+    $s->create('forn_proposta_visualizacoes', function (Blueprint $t) {
+        $t->id(); $t->unsignedBigInteger('proposta_id'); $t->string('ip', 45)->nullable(); $t->string('user_agent', 500)->nullable();
+        $t->boolean('robo')->default(false); $t->timestamp('created_at')->nullable();
+    });
+    $s->create('forn_proposta_sequencias', function (Blueprint $t) {
+        $t->unsignedSmallInteger('ano')->primary(); $t->unsignedInteger('ultimo')->default(0); $t->timestamp('updated_at')->nullable();
+    });
 }

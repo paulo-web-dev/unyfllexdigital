@@ -16,7 +16,7 @@ class SejaFornecedorController extends Controller
 {
     public function index()
     {
-        return view('lp.sejafornecedor.index');
+        return view('lp.sejafornecedor.index', ['c' => \App\Services\Fornecedores\LpSejaFornecedorConteudo::montar()]);
     }
 
     public function enviar(SejaFornecedorRequest $request, LpInscricaoService $servico)

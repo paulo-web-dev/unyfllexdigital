@@ -420,6 +420,7 @@ a:hover { color: var(--forn-ink-800); }
 .fx-tl__icon--whatsapp { background: var(--forn-success-bg); color: var(--forn-success); }
 .fx-tl__icon--mudanca_etapa { background: var(--forn-gold-100); color: var(--forn-gold-700); }
 .fx-tl__icon--tarefa { background: var(--forn-warning-bg); color: var(--forn-warning); }
+.fx-tl__icon--proposta { background: var(--forn-success-bg); color: var(--forn-success); }
 .fx-tl__meta { font-size: 12px; color: var(--forn-muted); }
 .fx-tl__texto { white-space: pre-line; margin-top: 2px; }
 

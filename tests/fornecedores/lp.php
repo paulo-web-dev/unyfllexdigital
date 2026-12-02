@@ -121,7 +121,7 @@ if ($a !== $b) {
 }
 ok($a === $b && strlen($a) > 3000, 'texto visível idêntico ao protótipo ('.strlen($b).' caracteres)');
 ok(preg_match('/<title>Seja Fornecedor para o Poder Público · Imersão 20 e 21 de janeiro · Unyflex<\/title>/', $html) === 1, 'title igual ao protótipo');
-ok(str_contains($html, 'data-alvo="2027-01-20T08:00:00-03:00"'), 'contagem regressiva com a data do config');
+ok(str_contains($html, 'data-alvo="2027-01-20T09:00:00-03:00"'), 'contagem regressiva até o início (9h, config da imersão)');
 // CSS do protótipo sem mudanças (exceto o caminho das imagens)
 $cssProt = substr($prot, strpos($prot, '<style>') + 7, strpos($prot, '</style>') - strpos($prot, '<style>') - 7);
 $css = file_get_contents($root.'/public/lp/sejafornecedor/css/lp.css');
@@ -490,7 +490,12 @@ ok(LeadAtividade::where('lead_id', $maria->id)->where('tipo', 'whatsapp')->exist
 $maria->refresh();
 ok($maria->ultimo_contato_em !== null && $maria->ultimo_contato_em->gte($maria->lp_inscrito_em) && ! $naFaixaLp($maria), 'clique no WhatsApp conta como contato: último contato atualizado e lead sai da faixa LP');
 $r = req('POST', "/fornecedores/leads/{$l5->id}/whatsapp", ['telefone' => $e5->telefone]);
-ok(str_contains((string) session('error'), 'ligação atendida'), 'lead do PNCP sem atendimento: WhatsApp bloqueado');
+ok(str_contains((string) session('error'), 'Registre uma tentativa de ligação antes'), 'lead do PNCP sem nenhuma ligação: WhatsApp bloqueado');
+req('POST', "/fornecedores/leads/{$l5->id}/atividades", ['tipo' => 'ligacao', 'resultado' => 'caixa_postal', 'telefone' => $e5->telefone]);
+$antes = LeadAtividade::where('lead_id', $l5->id)->where('tipo', 'whatsapp')->count();
+$r = req('POST', "/fornecedores/leads/{$l5->id}/whatsapp", ['telefone' => $e5->telefone]);
+ok(str_starts_with((string) $r->headers->get('Location'), 'https://wa.me/55'.$e5->telefone) && LeadAtividade::where('lead_id', $l5->id)->where('tipo', 'whatsapp')->count() === $antes + 1,
+    'regra de 01/12: depois de "caixa postal" o WhatsApp é liberado para o lead do PNCP');
 $r = req('POST', "/fornecedores/leads/{$maria->id}/whatsapp", ['telefone' => '41900000000']);
 ok(str_contains((string) session('error'), 'Telefone inválido'), 'número que não é do lead: recusado');
 

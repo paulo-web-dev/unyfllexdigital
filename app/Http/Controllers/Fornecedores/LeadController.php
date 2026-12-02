@@ -79,6 +79,8 @@ class LeadController extends Controller
             'conflito' => session('lead_conflito') ? Lead::with('empresa', 'responsavel:id,nome')->find(session('lead_conflito')) : null,
             'motivos' => (array) $this->config->get('motivos_perda'),
             'vendedores' => $usuario->vePorTodos() ? $this->vendedores() : collect(),
+            'propostasInstaladas' => $propInst = Instalacao::propostas(),
+            'propostas' => $propInst ? $lead->propostasRecentes()->with('consultor:id,nome')->limit(20)->get() : collect(),
         ]);
     }
 

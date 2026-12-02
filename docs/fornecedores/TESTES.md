@@ -21,6 +21,7 @@ php tests/fornecedores/rodar.php --suite=fase2 --etapas=enriquecimento,leads
 php tests/fornecedores/rodar.php --suite=fase3        # atas com IA (PNCP, n8n e Claude simulados)
 php tests/fornecedores/rodar.php --suite=fase3b       # filtros/limites das atas, lead de perdedor, buscas recorrentes
 php tests/fornecedores/rodar.php --suite=lp           # LP "Seja Fornecedor": pré-inscrição → CRM, lead sem empresa em todas as telas
+php tests/fornecedores/rodar.php --suite=propostas    # Gerador de Propostas (008) + LP com os fatos oficiais; Gotenberg simulado
 php tests/fornecedores/rodar.php --suite=n8n          # só a simulação dos workflows
 ```
 
@@ -50,7 +51,7 @@ Validação feita em 27/11/2026: com o bug da rota reintroduzido de propósito, 
 | Opção | Valores | Padrão |
 |---|---|---|
 | `--banco` | `ambos`, `sqlite`, `isolado` | `ambos` |
-| `--suite` | `todas`, `fase1`, `fase2`, `fase3`, `fase3b`, `lp`, `n8n` | `todas` |
+| `--suite` | `todas`, `fase1`, `fase2`, `fase3`, `fase3b`, `lp`, `propostas`, `n8n` | `todas` |
 | `--etapas` | etapas da Fase 2, na ordem: `enriquecimento,leads,rotas,agenda,dashboard`. Há também `visual`, que só monta um cenário para inspeção | todas |
 | `--mysql-bin` | pasta do `mysqld` (nesta máquina: `C:\Users\paulo\mysql-8.4\mysql-8.4.13.1-winx64\bin`) | `$FORN_TESTE_MYSQL_BIN`, depois `C:\xampp\mysql\bin`, depois o PATH |
 
@@ -121,6 +122,9 @@ tests/fornecedores/
   fase3.php            Fase 3: fila de atas, anexos, documento + IA, revisão, falhas, integrações
   fase3b.php           Fase 3B: filtro/zip/sistemas a pular, limites diários, automático, perdedor recente, retorno, recorrentes
   lp.php               LP "Seja Fornecedor" (007): página, validação, honeypot, limite, dedup, opt-out, responsável, rota, score, WhatsApp, telas sem empresa, exportação, vínculo e mesclagem
+  propostas.php        Propostas (008): tabela 1–30, desconto/limite/aprovação, validade, numeração (concorrência), snapshot, link público, visualizações,
+                       status e efeitos no lead, permissões dos 3 papéis, drivers navegador e gotenberg (Http::fake), WhatsApp, métricas e comissão, LP
+  propostas/_numerar.php  processo filho do teste de concorrência da numeração (só no servidor isolado)
   n8n/simular.mjs      simulação dos workflows n8n
 ```
 
@@ -130,3 +134,11 @@ tests/fornecedores/
 2. Termine com `forn_teste_fim();`.
 3. Acrescente a suíte em `rodar.php` (`--suite`).
 4. Antes de cada entrega, rode com `--banco=ambos` e o MySQL 8 (`--mysql-bin` ou `FORN_TESTE_MYSQL_BIN`).
+
+## Suíte `propostas`: PDF real e conferência visual
+
+- **Concorrência da numeração** (só no servidor isolado): 4 processos PHP (`propostas/_numerar.php`) emitem 15 números cada ao mesmo tempo; a bateria exige 60 números distintos e sem buraco.
+- **Gotenberg** é simulado com `Http::fake`: a bateria confere o multipart (`index.html` + JPEGs + woff2), os campos A4/margens, a gravação em `storage/app/fornecedores/propostas/` (`Storage::fake`), o refazer antes do envio e a queda para a impressão quando o Gotenberg falha.
+- **PDF real (T18):** se houver Chrome (`C:\Program Files\Google\Chrome\Application\chrome.exe` ou `FORN_TESTE_CHROME`), a bateria imprime o documento do exemplo do protótipo no Chromium headless e exige **7 páginas e menos de 3 MB**. Sem Chrome, o passo é pulado com aviso.
+- `FORN_PROPOSTA_VISUAL=<pasta>` guarda nessa pasta o HTML do documento, os assets e os PDFs gerados no T18, para conferir página a página com `docs/fornecedores/proposta-prototipo/proposta.html`.
+- A trava de horário: a `fase1` fixa o relógio ao meio-dia de Brasília (antes, entre 21h e 24h a bateria falhava com "data final no futuro", porque usava a data UTC).

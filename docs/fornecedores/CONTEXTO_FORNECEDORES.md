@@ -2,7 +2,7 @@
 
 > Documento de contexto do ambiente **Fornecedores Unyflex Digital**, construído dentro do monolito Unyflex Digital.
 > Complementa `PROJETO-COMPLETO.md` e `CLAUDE.md`. Em caso de conflito sobre convenções do repositório, valem esses dois.
-> Versão 4 · 29/11/2026 (Fase 3B) · Responsável: Paulo Orfanelli (Diretor de Tecnologia e Crescimento)
+> Versão 5 · 01/12/2026 (Propostas) · Responsável: Paulo Orfanelli (Diretor de Tecnologia e Crescimento)
 
 ---
 
@@ -46,7 +46,7 @@ Mesmo repositório e mesmo deploy da Unyflex Digital, mas **isolado**: o código
 - Não usar migration. Não alterar tabelas legadas.
 - Não crescer o `AdminController`. Controllers finos e regra de negócio em Services.
 - Não há filas nem jobs no projeto hoje (seção 9).
-- O deploy é feito com o ZIP da main + rsync, sem `git pull` e sem `docker compose up --force-recreate`.
+- O deploy é feito com `git pull origin main` no host (`/var/www/unyfllexdigital`) e `php artisan` dentro do contêiner (`docker exec`). Nunca `docker compose up --force-recreate` (builda a imagem errada). Depois de config nova: `config:cache`.
 - Datas exibidas em dd/mm/aaaa e valores em padrão brasileiro (R$ 1.524,00).
 
 ---
@@ -291,3 +291,45 @@ Imersão presencial (20 e 21/01, Curitiba). Página pública em `digital.unyflex
 **Protótipo:** `docs/fornecedores/lp-sejafornecedor/index.html` fica como referência de texto e visual. As imagens ficam só em `public/lp/sejafornecedor/img/`, então o protótipo aberto direto do `docs/` aparece sem fotos. A bateria `lp` compara o texto visível e o CSS da página Laravel com esse arquivo.
 
 **Pendência (tarefa separada): TrustProxies.** `app/Http/Middleware/TrustProxies.php` confia em qualquer proxy (`$proxies = '*'`). O limite de 5 envios por minuto da LP usa `$request->ip()`, que vem do `X-Forwarded-For`, e um cliente pode forjar esse cabeçalho para burlar o limite. Restringir `$proxies` aos IPs do proxy Apache e da rede Docker de produção, e conferir o IP gravado em `forn_lp_inscricoes.ip` depois da troca.
+
+
+---
+
+## 15. Gerador de Propostas da Imersão + LP com os fatos oficiais (01/12/2026)
+
+Fonte única dos fatos: `docs/fornecedores/FATOS_IMERSAO_SEJAFORNECEDOR.md` → `config/imersao_sejafornecedor.php` (evento, inclusos, programação, consultoria, professores, mentores, regras, prova e os **padrões comerciais**). A LP e a proposta leem desse config; `config/lp_sejafornecedor.php` ficou só com o que é da LP.
+
+| Item | Onde |
+|---|---|
+| Rotas (painel, todos os papéis) | `/fornecedores/propostas` (lista + métricas), `/propostas/nova?lead=`, `/propostas/{id}` (+ `editar`, `pdf`, `imprimir`, `enviada`, `whatsapp`, `aceita`, `paga`, `recusada`, `cancelar`); só admin: `aprovar`, `recusar-desconto`, `PUT /configuracoes/propostas` |
+| Link público | `/proposta/{token}` (+ `/pdf`, `/imprimir`), fora do grupo, `throttle:60,1`, `noindex` (meta + `X-Robots-Tag`) |
+| Código | `PropostaController`, `PropostaPublicaController`, `PropostaService` (regras e transições), `PropostaPrecoService` (tabela, desconto, Pix, parcelas, validade), `PropostaPdfService` (drivers), `PropostaMetricasService`, `LpSejaFornecedorConteudo` (dados da LP) |
+| Views / assets | `resources/views/fornecedores/propostas/*` (`documento.blade.php` = as 7 páginas do protótipo `docs/fornecedores/proposta-prototipo/`), `public/fornecedores/proposta/{proposta.css,img/*.jpg,fonts/*.woff2}`, `public/js/fornecedores/propostas.js` |
+| SQL | `database/fornecedores/008_propostas.sql` · conferência `Instalacao::diagnosticoPropostas()` |
+| PDF | `FORNECEDORES_PDF_DRIVER` (`navegador` padrão, `gotenberg`) e `FORNECEDORES_GOTENBERG_URL`. Servidor: `docs/fornecedores/GOTENBERG.md` |
+
+**Preço** (`PropostaPrecoService`, tudo em centavos): pacote 1 → 1.490, 2 → 2.190, 5 → 3.990; 3 e 4 interpolam (2.790 e 3.390); 6+ = 3.990 + 798 por pessoa extra. O preço por pessoa nunca sobe (testado de 1 a 30; Configurações recusa tabela que quebre isso). Final = tabela − desconto do vendedor (% ou R$, grava os dois). Pix = final − 10% (chave "Pix acumula com desconto do vendedor"; desligada, o Pix só vale sem desconto). Cartão 10x sem juros. Validade padrão 7 dias, nunca depois de 19/01/2027.
+
+**Desconto:** limite de 20% para vendedor e gestor; admin sem limite. Acima do limite → `aguardando_aprovacao` (já numerada; PDF e link bloqueados). Admin aprova (→ `pronta`) ou recusa com observação (→ `rascunho`, observação visível ao vendedor). Pedidos pendentes no Dashboard e na tela Propostas do admin.
+
+**Status:** `rascunho` (sem número) → `pronta` | `aguardando_aprovacao` → `enviada` (Copiar link ou WhatsApp) → `visualizada` (1ª abertura do link) → `aceita` → `paga`; também `recusada` (motivo; opcional lead → perdido), `expirada` (validade vencida sem aceite; atualizada no acesso e em lote na lista/dashboard; ainda pode ser marcada como paga) e `cancelada`. Edição só até `pronta`; depois de enviada, nada muda (cancela e gera outra).
+
+**Emissão:** número `PROP-FORN-AAAA-NNNN` de `forn_proposta_sequencias` (linha do ano travada com `FOR UPDATE` na transação; testado com 4 processos simultâneos), token de 48 caracteres, **snapshot** com tudo o que o documento mostra (o documento nunca lê o config atual), atividade `proposta` na timeline, lead → `proposta` (se estava em novo/em rota/contatado/interessado) e `valor_potencial` = final. Lead em opt-out não recebe proposta; perdido precisa ser reaberto antes.
+
+**Paga:** valor pago (padrão: final; forma Pix: valor do Pix; ou o informado). Lead → `matriculado`; `forn_leads.inscricoes_vendidas` e `valor_vendido` = **soma** das propostas pagas do lead (recalculado, nunca somado à mão).
+
+**Visualizações:** cada abertura do link grava `forn_proposta_visualizacoes` (IP, user agent). Usuário logado no painel não grava nada. Robôs de prévia de link (WhatsApp, facebookexternalhit, Telegram, Slack, Google…) ficam com `robo = 1` e não contam nem mudam o status.
+
+**WhatsApp da proposta:** usa a mesma regra da ficha (`AtividadeService::registrarWhatsapp`): registra atividade, conta como contato e marca a proposta como enviada. `wa.me` com mensagem curta e o link.
+
+**Regra do WhatsApp no CRM inteiro (mudou em 01/12/2026):** liberado depois de **qualquer** ligação registrada (inclusive "não atendeu" e "caixa postal"), ou direto para lead da LP. `Lead::podeWhatsapp()` / `temLigacaoRegistrada()`. Mensagem do bloqueio: "Registre uma tentativa de ligação antes".
+
+**PDF:** driver `gotenberg` manda o HTML do documento (modo `pdf`) e os assets no mesmo multipart (o contêiner não precisa de rede), guarda em `storage/app/fornecedores/propostas/AAAA/` e serve por rota que confere a permissão (painel) ou o token (link). Refeito quando o documento muda antes do envio; depois de enviada, não muda. Falha → Execuções (`crm`, `proposta-pdf`) e a tela oferece a impressão. Driver `navegador`: "Baixar PDF" abre a versão de impressão (`@page A4`). **Peso:** imagens em JPEG (lado maior ≤ 1200 px, qualidade 75; o Chromium regrava WebP sem compressão com perda) e fontes Sora/Inter/Instrument Serif em woff2 locais: o protótipo original impresso dava 8,9 MB; o documento do sistema dá cerca de 1,3 MB (bateria: < 3 MB).
+
+**Métricas** (`PropostaMetricasService`; tela Propostas e Dashboard): no período (data de emissão) e por vendedor (consultor): geradas, enviadas, visualizadas, aceitas, pagas, recusadas, expiradas; taxas sobre as enviadas; valor proposto e vendido; ticket e desconto médios. Na campanha inteira: inscrições vendidas × meta (60; 20 por vendedor ativo) e vagas restantes (80). **Comissão** (5% do vendido + R$ 2.000 acima de R$ 50.000): só existe no resultado do admin; gestor e vendedor não recebem nem o número. Vendedor vê as métricas em que ele é o consultor.
+
+**Permissões:** vendedor vê e age nas propostas dos leads dele (404 nas outras), assina as próprias; gestor vê todas, cria para qualquer lead e escolhe o consultor; admin, tudo + aprovação, comissão e Configurações › Propostas (preços, Pix, limites, validade, metas, vagas, comissão; valem para as próximas propostas).
+
+**Lead:** ficha com botão "Gerar proposta" e bloco "Propostas" (mais recente em destaque, "aberta 3x, última hoje 14:20", histórico). Lead com proposta emitida não pode ser excluído (rascunhos saem junto). Na mesclagem, as propostas vão para o lead que fica e as vendas são recalculadas.
+
+**LP:** professores, mentores (4 cards; Gabriela também como mentora), datas, horário, endereço, consultoria, regras e preços vêm da fonte única; Pix e 10x calculados para os três planos. O protótipo `docs/fornecedores/lp-sejafornecedor/index.html` foi atualizado com os mesmos textos (a bateria `lp` compara a página inteira). Contagem regressiva até 20/01/2027 às 9h.

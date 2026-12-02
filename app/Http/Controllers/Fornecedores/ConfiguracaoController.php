@@ -8,6 +8,7 @@ use App\Services\Fornecedores\ConfigService;
 use App\Services\Fornecedores\ConsultaService;
 use App\Services\Fornecedores\EnriquecimentoService;
 use App\Services\Fornecedores\Instalacao;
+use App\Services\Fornecedores\PropostaPrecoService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -44,7 +45,63 @@ class ConfiguracaoController extends Controller
             'intervalo' => $enriquecimento->intervaloMs(),
             'webhookEnriq' => (bool) config('fornecedores.cnpj.webhook'),
             'fase3' => Instalacao::fase3(),
+            'propostas' => Instalacao::propostas(),
+            'comercial' => $config->comercial(),
         ]);
+    }
+
+    /** PUT /configuracoes/propostas — regras comerciais do gerador (sobrescrevem o config/imersao_sejafornecedor.php). */
+    public function propostas(Request $request, ConfigService $config)
+    {
+        abort_unless(Instalacao::propostas(), 503, 'Rode database/fornecedores/008_propostas.sql.');
+        $dinheiro = ['required', 'string', 'max:20'];
+        $d = $request->validate([
+            'tabela_1' => $dinheiro, 'tabela_2' => $dinheiro, 'tabela_5' => $dinheiro, 'pessoa_extra' => $dinheiro,
+            'pix_percentual' => ['required', 'numeric', 'min:0', 'max:50'],
+            'parcelas' => ['required', 'integer', 'min:1', 'max:24'],
+            'desconto_max_vendedor' => ['required', 'numeric', 'min:0', 'max:99'],
+            'desconto_max_gestor' => ['required', 'numeric', 'min:0', 'max:99'],
+            'validade_dias' => ['required', 'integer', 'min:1', 'max:60'],
+            'ultima_data_venda' => ['required', 'date_format:Y-m-d'],
+            'meta_total' => ['required', 'integer', 'min:0', 'max:10000'],
+            'meta_por_vendedor' => ['required', 'integer', 'min:0', 'max:10000'],
+            'vagas' => ['required', 'integer', 'min:0', 'max:10000'],
+            'comissao_percentual' => ['required', 'numeric', 'min:0', 'max:50'],
+            'bonus_valor' => $dinheiro, 'bonus_acima_de' => $dinheiro,
+        ]);
+        $num = fn ($k) => round(PropostaPrecoService::numero($d[$k]), 2);
+        $regras = [
+            'tabela' => [1 => $num('tabela_1'), 2 => $num('tabela_2'), 5 => $num('tabela_5')],
+            'pessoa_extra' => $num('pessoa_extra'),
+            'pix_percentual' => (float) $d['pix_percentual'],
+            'pix_acumula_desconto' => $request->boolean('pix_acumula_desconto'),
+            'parcelas' => (int) $d['parcelas'],
+            'desconto_max_vendedor' => (float) $d['desconto_max_vendedor'],
+            'desconto_max_gestor' => (float) $d['desconto_max_gestor'],
+            'validade_dias' => (int) $d['validade_dias'],
+            'ultima_data_venda' => $d['ultima_data_venda'],
+            'meta_total' => (int) $d['meta_total'],
+            'meta_por_vendedor' => (int) $d['meta_por_vendedor'],
+            'vagas' => (int) $d['vagas'],
+            'comissao_percentual' => (float) $d['comissao_percentual'],
+            'bonus_valor' => $num('bonus_valor'),
+            'bonus_acima_de' => $num('bonus_acima_de'),
+        ];
+        if (min($regras['tabela']) <= 0 || $regras['pessoa_extra'] <= 0) {
+            return back()->withInput()->with('error', 'Os preços precisam ser maiores que zero.');
+        }
+        // preço por pessoa nunca sobe com mais participantes (1 a 30)
+        $anterior = PHP_FLOAT_MAX;
+        for ($n = 1; $n <= 30; $n++) {
+            $porPessoa = PropostaPrecoService::tabelaCentavos($n, $regras) / $n;
+            if ($porPessoa > $anterior + 0.0001) {
+                return back()->withInput()->with('error', "Com essa tabela o preço por pessoa sobe em {$n} participantes. Ajuste os valores.");
+            }
+            $anterior = $porPessoa;
+        }
+        $config->salvar(['propostas' => $regras], Usuario::atual()->id);
+
+        return redirect()->to(route('forn.configuracoes.index').'#config-propostas')->with('success', 'Regras das propostas salvas. Valem para as propostas geradas daqui em diante.');
     }
 
     public function update(Request $request, ConfigService $config)

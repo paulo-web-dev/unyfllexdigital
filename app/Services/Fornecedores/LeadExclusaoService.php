@@ -43,6 +43,9 @@ class LeadExclusaoService
         if (! self::confirmacaoConfere($lead, $confirmacao)) {
             throw new InvalidArgumentException('Para confirmar, digite exatamente o nome do lead: '.$lead->nome_exibido.'.');
         }
+        if (Instalacao::propostas() && \App\Models\Fornecedores\Proposta::where('lead_id', $lead->id)->whereNotNull('numero')->exists()) {
+            throw new InvalidArgumentException('Este lead tem proposta emitida (registro comercial): não pode ser excluído. Cancele as propostas e marque o lead como perdido.');
+        }
 
         return DB::transaction(function () use ($lead, $autor) {
             $lead->load(['empresa', 'responsavel:id,nome']);
@@ -85,6 +88,10 @@ class LeadExclusaoService
 
             // ---- apagar / desvincular
             LeadAtividade::where('lead_id', $lead->id)->delete();
+            if (Instalacao::propostas()) {
+                // só rascunhos (sem número) chegam aqui: proposta emitida bloqueia a exclusão
+                \App\Models\Fornecedores\Proposta::where('lead_id', $lead->id)->whereNull('numero')->delete();
+            }
             if ($lp) {
                 LeadEtiqueta::where('lead_id', $lead->id)->delete();
                 LpInscricao::where('lead_id', $lead->id)->update(['lead_id' => null]);

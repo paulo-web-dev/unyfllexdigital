@@ -224,6 +224,51 @@ class Instalacao
         ];
     }
 
+    // Propostas (008): gerador de propostas da Imersão Seja Fornecedor.
+    public const PROPOSTAS = ['forn_propostas', 'forn_proposta_visualizacoes', 'forn_proposta_sequencias'];
+
+    public const PROPOSTAS_COLUNAS = [
+        'forn_leads' => ['inscricoes_vendidas', 'valor_vendido'],
+    ];
+
+    /** Menu, botões e telas de propostas só existem depois do 008 (e do 007, de que ele depende). */
+    public static function propostas(): bool
+    {
+        if (! array_key_exists('__propostas', self::$cache)) {
+            self::$cache['__propostas'] = self::lp() && self::todas(self::PROPOSTAS) && empty(self::colunasFaltandoPropostas());
+        }
+
+        return self::$cache['__propostas'];
+    }
+
+    public static function colunasFaltandoPropostas(): array
+    {
+        $faltando = [];
+        foreach (self::PROPOSTAS_COLUNAS as $tabela => $colunas) {
+            try {
+                $existentes = array_map('strtolower', Schema::getColumnListing($tabela));
+            } catch (Throwable) {
+                $existentes = [];
+            }
+            foreach (array_diff($colunas, $existentes) as $c) {
+                $faltando[] = "{$tabela}.{$c}";
+            }
+        }
+
+        return $faltando;
+    }
+
+    /** Conferência pós-SQL (para rodar no tinker depois do 008). */
+    public static function diagnosticoPropostas(): array
+    {
+        return [
+            'ok' => self::propostas(),
+            'lp' => self::lp(),
+            'tabelas_faltando' => array_values(array_filter(self::PROPOSTAS, fn ($t) => ! self::tem($t))),
+            'colunas_faltando' => self::colunasFaltandoPropostas(),
+        ];
+    }
+
     /** Limpa o cache por request (testes e comandos longos). */
     public static function limpar(): void
     {

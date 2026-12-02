@@ -41,6 +41,8 @@ class Lead extends Model
         // LP (007)
         'origem', 'contato_nome', 'contato_email', 'contato_whatsapp', 'contato_whatsapp_invalido', 'empresa_nome_informada',
         'cidade_informada', 'segmento_informado', 'plano_interesse', 'lp_inscrito_em',
+        // Propostas (008)
+        'inscricoes_vendidas', 'valor_vendido',
     ];
 
     protected $casts = [
@@ -54,6 +56,8 @@ class Lead extends Model
         'etapa_alterada_em' => 'datetime',
         'contato_whatsapp_invalido' => 'boolean',
         'lp_inscrito_em' => 'datetime',
+        'inscricoes_vendidas' => 'integer',
+        'valor_vendido' => 'decimal:2',
     ];
 
     public function empresa(): BelongsTo
@@ -81,6 +85,17 @@ class Lead extends Model
     public function inscricoesLp(): HasMany
     {
         return $this->hasMany(LpInscricao::class, 'lead_id');
+    }
+
+    /** Propostas do lead. Sem orderBy padrão; para listar use propostasRecentes(). */
+    public function propostas(): HasMany
+    {
+        return $this->hasMany(Proposta::class, 'lead_id');
+    }
+
+    public function propostasRecentes(): HasMany
+    {
+        return $this->propostas()->orderByDesc('created_at')->orderByDesc('id');
     }
 
     public function inscricoesLpRecentes(): HasMany
@@ -173,12 +188,41 @@ class Lead extends Model
     }
 
     /**
-     * WhatsApp liberado depois de uma ligação atendida (opt-in exigido pela Meta) OU quando a
-     * própria pessoa pediu contato pelo WhatsApp na pré-inscrição da LP (consentimento gravado).
+     * WhatsApp liberado (opt-in exigido pela Meta) depois de QUALQUER ligação registrada (inclusive
+     * "não atendeu" e "caixa postal"; regra de 01/12/2026) OU quando a própria pessoa pediu contato
+     * pelo WhatsApp na pré-inscrição da LP (consentimento gravado). Nunca em opt-out.
      */
     public function podeWhatsapp(): bool
     {
-        return ($this->primeiro_atendimento_em !== null || $this->lp_inscrito_em !== null) && $this->etapa !== 'opt_out';
+        if ($this->etapa === 'opt_out') {
+            return false;
+        }
+
+        return $this->lp_inscrito_em !== null || $this->primeiro_atendimento_em !== null || $this->temLigacaoRegistrada();
+    }
+
+    /** Cache por instância (propriedade comum, não atributo: o save() nunca tenta gravá-la). */
+    private ?bool $temLigacaoCache = null;
+
+    /** Já existe ligação registrada (qualquer resultado). Aceita withExists(... as tem_ligacao) pré-carregado na consulta. */
+    public function temLigacaoRegistrada(): bool
+    {
+        if ($this->temLigacaoCache !== null) {
+            return $this->temLigacaoCache;
+        }
+        if (array_key_exists('tem_ligacao', $this->attributes)) {
+            return $this->temLigacaoCache = (bool) $this->attributes['tem_ligacao'];
+        }
+        if (! $this->exists) {
+            return false;
+        }
+
+        return $this->temLigacaoCache = LeadAtividade::where('lead_id', $this->id)->where('tipo', 'ligacao')->exists();
+    }
+
+    public function marcarLigacaoRegistrada(): void
+    {
+        $this->temLigacaoCache = true;
     }
 
     /** Lead de LP cujo CNPJ informado está inativo na Receita: alerta na ficha, o vendedor decide. */

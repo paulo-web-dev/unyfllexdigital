@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Proposta PROP-FORN-2026-0001 · Construtora Exemplo Ltda · Imersão Seja Fornecedor</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+@page{size:A4;margin:0}
+:root{--ink:#0F0E0C;--ink2:#1A1814;--ink3:#25221C;--gold:#C9A227;--gold2:#E6C866;--gold3:#F7EFD2;--goldd:#8A6D12;--cream:#FAF8F2;--text:#2A2620;--muted:#6F675A;--line:#E7E1D3;
+--fh:'Sora',system-ui,sans-serif;--fs:'Instrument Serif',Georgia,serif;--fb:'Inter',system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#d9d4c8}
+body{font-family:var(--fb);color:var(--text);font-size:10.5pt;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{width:210mm;height:297mm;position:relative;overflow:hidden;background:var(--cream);margin:0 auto 8mm;page-break-after:always;break-after:page}
+.page:last-child{page-break-after:auto;break-after:auto}
+@media print{html,body{background:none}.page{margin:0}}
+.pad{padding:18mm 18mm 22mm}
+h1,h2,h3,h4{font-family:var(--fh);color:var(--ink);letter-spacing:-.02em;line-height:1.12}
+h2{font-size:24pt;font-weight:700}
+h2 em,h1 em{font-family:var(--fs);font-weight:400;color:var(--goldd);font-size:1.08em}
+.dark h2 em,.dark h1 em{color:var(--gold2)}
+.eyebrow{font-family:var(--fh);font-size:7.5pt;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--goldd)}
+.dark .eyebrow{color:var(--gold2)}
+.dark{background:var(--ink);color:#D9D3C6}
+.dark h2,.dark h3,.dark h4{color:#fff}
+.muted{color:var(--muted)}
+.foot{position:absolute;left:18mm;right:18mm;bottom:9mm;display:flex;justify-content:space-between;font-size:7.5pt;color:var(--muted);border-top:1px solid var(--line);padding-top:3mm}
+.dark .foot{border-color:rgba(255,255,255,.1);color:#8C8475}
+.foot b{font-family:var(--fh);color:var(--goldd);letter-spacing:.08em}
+.dark .foot b{color:var(--gold2)}
+.chk{display:inline-grid;place-items:center;width:5mm;height:5mm;border-radius:50%;background:var(--gold3);color:var(--goldd);font-size:7pt;font-weight:700;flex:none}
+.dark .chk{background:rgba(201,162,39,.18);color:var(--gold2)}
+
+/* CAPA */
+.cover{background:var(--ink);color:#fff}
+.cover .bg{position:absolute;inset:0;background:url('img/hero-1920.webp') center/cover}
+.cover .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,14,12,.55) 0%,rgba(15,14,12,.85) 45%,rgba(15,14,12,.98) 72%)}
+.cover .in{position:absolute;inset:0;padding:16mm 18mm;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:3mm}
+.mark{width:11mm;height:11mm;border-radius:3mm;background:linear-gradient(135deg,var(--gold2),var(--gold));display:grid;place-items:center;font-family:var(--fh);font-weight:800;color:#1B1503;font-size:14pt}
+.brand b{font-family:var(--fh);font-size:11pt;display:block;line-height:1.1}
+.brand small{font-size:6.5pt;letter-spacing:.16em;text-transform:uppercase;color:var(--gold2)}
+.cover .num{margin-left:auto;text-align:right;font-size:8pt;color:#C8C0B0}
+.cover .num b{display:block;font-family:var(--fh);color:#fff;font-size:9.5pt;letter-spacing:.04em}
+.cover .title{margin-top:auto}
+.chip{display:inline-flex;align-items:center;gap:2mm;border:1px solid rgba(230,200,102,.4);background:rgba(201,162,39,.12);color:var(--gold2);border-radius:20mm;padding:1.6mm 4mm;font-family:var(--fh);font-size:7.5pt;font-weight:600;letter-spacing:.1em;text-transform:uppercase}
+.cover h1{color:#fff;font-size:34pt;font-weight:800;margin:6mm 0 4mm}
+.cover h1 em{color:var(--gold2)}
+.cover p.sub{font-size:12pt;color:#C8C0B0;max-width:150mm}
+.for{margin-top:12mm;display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:4mm}
+.for div{border-top:1px solid rgba(230,200,102,.35);padding-top:3mm}
+.for small{display:block;font-size:6.8pt;letter-spacing:.14em;text-transform:uppercase;color:var(--gold2);margin-bottom:1mm}
+.for b{font-family:var(--fh);font-size:11pt;color:#fff;display:block;line-height:1.25}
+.for span{font-size:8.5pt;color:#BDB5A6}
+
+/* CARTA */
+.letter{display:grid;grid-template-columns:1.25fr .75fr;gap:10mm;margin-top:8mm}
+.letter p{margin-bottom:3.2mm;font-size:10.5pt}
+.letter .sig{margin-top:6mm;font-family:var(--fh);font-weight:700;color:var(--ink)}
+.letter .sig span{display:block;font-family:var(--fb);font-weight:400;color:var(--muted);font-size:9pt}
+.ph{border-radius:5mm;overflow:hidden;background:#ccc}
+.ph img{width:100%;height:100%;object-fit:cover}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;margin-top:10mm}
+.stat{background:var(--ink);border-radius:4mm;padding:5mm 4.5mm}
+.stat b{display:block;font-family:var(--fh);font-size:17pt;color:var(--gold2);letter-spacing:-.03em;line-height:1.05}
+.stat span{font-size:8pt;color:#BDB5A6;line-height:1.35;display:block;margin-top:1.5mm}
+.quote{margin-top:10mm;border-left:2px solid var(--gold);padding-left:5mm;font-family:var(--fs);font-style:italic;font-size:17pt;line-height:1.2;color:var(--ink)}
+
+/* A IMERSÃO */
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;margin-top:8mm}
+.fact{background:#fff;border:1px solid var(--line);border-radius:4mm;padding:4.5mm}
+.fact small{display:block;font-size:6.8pt;letter-spacing:.14em;text-transform:uppercase;color:var(--goldd);font-weight:600;margin-bottom:1mm}
+.fact b{font-family:var(--fh);font-size:11pt;color:var(--ink);display:block;line-height:1.25}
+.fact span{font-size:8.5pt;color:var(--muted)}
+.incl{display:grid;grid-template-columns:1fr 1fr;gap:3mm 8mm;margin-top:8mm}
+.incl li{list-style:none;display:flex;gap:3mm;align-items:flex-start;font-size:10pt}
+.incl li strong{color:var(--ink)}
+.gallery{display:grid;grid-template-columns:2fr 1fr 1fr;grid-template-rows:38mm 38mm;gap:3mm;margin-top:9mm}
+.gallery .ph:first-child{grid-row:span 2}
+.gallery figcaption{display:none}
+
+/* PROGRAMA */
+.days{display:grid;grid-template-columns:1fr 1fr;gap:5mm;margin-top:7mm}
+.day{background:#fff;border:1px solid var(--line);border-radius:5mm;overflow:hidden}
+.dh{background:var(--ink);padding:4.5mm 5mm}
+.dh small{display:block;font-family:var(--fh);font-size:6.8pt;letter-spacing:.14em;text-transform:uppercase;color:var(--gold2);font-weight:600}
+.dh b{font-family:var(--fh);font-size:14pt;color:#fff;display:block}
+.dh em{font-family:var(--fs);color:#E9E3D6;font-size:11.5pt}
+.db{padding:2mm 5mm 4mm}
+.slot{display:grid;grid-template-columns:14mm 1fr;gap:3mm;padding:2.6mm 0;border-top:1px solid var(--line)}
+.slot:first-child{border-top:0}
+.slot .t{font-family:var(--fh);font-size:8pt;font-weight:700;color:var(--goldd);padding-top:.5mm}
+.slot h4{font-size:9.8pt;margin-bottom:.6mm}
+.slot p{font-size:8.3pt;color:var(--muted);line-height:1.42}
+.slot.brk h4{color:var(--goldd);font-weight:600}
+.slot.cq{background:linear-gradient(135deg,var(--ink),#2B2416);margin:2mm -5mm -4mm;padding:3.5mm 5mm;border:0}
+.slot.cq h4{color:#fff}.slot.cq p{color:#C8C0B0}.slot.cq .t{color:var(--gold2)}
+.note{margin-top:5mm;font-size:8.5pt;color:var(--muted);text-align:center}
+
+/* CONSULTORIA */
+.consult-top{display:grid;grid-template-columns:1.15fr .85fr;gap:8mm;align-items:start;margin-top:4mm}
+.badge{display:inline-block;background:var(--gold);color:#1B1503;font-family:var(--fh);font-weight:800;font-size:7pt;letter-spacing:.12em;text-transform:uppercase;border-radius:2mm;padding:1.4mm 3mm;margin-bottom:4mm}
+.cbox{background:var(--ink2);border:1px solid rgba(255,255,255,.08);border-radius:5mm;padding:5mm}
+.cbox h4{font-size:10pt;margin-bottom:2mm}
+.cbox li{list-style:none;display:flex;gap:3mm;padding:2mm 0;border-top:1px solid rgba(255,255,255,.07);font-size:9pt;color:#E9E3D6}
+.cbox li:first-of-type{border-top:0}
+.howto{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;margin-top:7mm}
+.howto div{border:1px solid rgba(255,255,255,.1);border-radius:4mm;padding:4mm}
+.howto b{display:block;font-family:var(--fh);color:var(--gold2);font-size:13pt}
+.howto span{font-size:8.5pt;color:#BDB5A6}
+.mentors{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;margin-top:7mm}
+.mentor{display:flex;gap:3.5mm;background:var(--ink2);border:1px solid rgba(255,255,255,.07);border-radius:4mm;padding:3.5mm}
+.mentor img{width:17mm;height:17mm;border-radius:3mm;object-fit:cover;flex:none}
+.mentor small{display:block;font-size:6.5pt;letter-spacing:.1em;text-transform:uppercase;color:var(--gold2);font-weight:600}
+.mentor b{display:block;font-family:var(--fh);color:#fff;font-size:9.5pt;margin:.6mm 0 .8mm;line-height:1.2}
+.mentor span{font-size:7.4pt;color:#BDB5A6;line-height:1.35;display:block}
+
+/* PROFESSORES */
+.profs{display:grid;gap:5mm;margin-top:8mm}
+.prof{display:grid;grid-template-columns:46mm 1fr;gap:6mm;background:#fff;border:1px solid var(--line);border-radius:5mm;overflow:hidden}
+.prof img{width:46mm;height:56mm;object-fit:cover}
+.prof .b{padding:5mm 6mm 5mm 0}
+.prof h3{font-size:15pt}
+.prof .role{font-size:9pt;font-weight:600;color:var(--goldd);margin:1.2mm 0 2.5mm;line-height:1.35}
+.prof p{font-size:9pt;color:var(--muted);line-height:1.5}
+.tags{display:flex;flex-wrap:wrap;gap:1.5mm;margin-top:2.5mm}
+.tags span{font-size:7pt;font-weight:600;color:var(--goldd);background:var(--gold3);border-radius:1.5mm;padding:.8mm 2mm}
+
+/* INVESTIMENTO */
+.inv{display:grid;grid-template-columns:1.1fr .9fr;gap:6mm;margin-top:7mm}
+.table{background:#fff;border:1px solid var(--line);border-radius:5mm;overflow:hidden}
+.table .hd{background:var(--ink);color:#fff;padding:4mm 5mm;display:flex;justify-content:space-between;align-items:center}
+.table .hd b{font-family:var(--fh);font-size:11pt}
+.table .hd span{font-size:8pt;color:var(--gold2);font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.row{display:flex;justify-content:space-between;gap:4mm;padding:3mm 5mm;border-top:1px solid var(--line);font-size:10pt}
+.row:first-of-type{border-top:0}
+.row .l{color:var(--muted)}
+.row .v{font-family:var(--fh);font-weight:600;color:var(--ink);text-align:right;white-space:nowrap}
+.row.disc .v{color:#1F7A4D}
+.total{background:var(--gold3);padding:5mm;display:flex;justify-content:space-between;align-items:flex-end}
+.total small{display:block;font-size:7pt;letter-spacing:.14em;text-transform:uppercase;color:var(--goldd);font-weight:700}
+.total b{font-family:var(--fh);font-size:24pt;color:var(--ink);letter-spacing:-.03em;line-height:1}
+.total span{font-size:8.5pt;color:var(--goldd);text-align:right;font-weight:600}
+.pay{display:grid;gap:3mm}
+.payc{background:var(--ink);border-radius:4mm;padding:4mm 5mm;color:#D9D3C6}
+.payc small{display:block;font-size:6.8pt;letter-spacing:.14em;text-transform:uppercase;color:var(--gold2);font-weight:600}
+.payc b{display:block;font-family:var(--fh);color:#fff;font-size:15pt;margin-top:.8mm;letter-spacing:-.02em}
+.payc span{font-size:8.3pt;color:#BDB5A6}
+.payc.hl{background:linear-gradient(135deg,#2A2416,var(--ink));border:1.5px solid var(--gold)}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;margin-top:7mm}
+.step{background:#fff;border:1px solid var(--line);border-radius:4mm;padding:4mm}
+.step .n{width:7mm;height:7mm;border-radius:2mm;background:var(--ink);color:var(--gold2);font-family:var(--fh);font-weight:800;display:grid;place-items:center;font-size:9pt;margin-bottom:2mm}
+.step b{font-family:var(--fh);font-size:9.8pt;color:var(--ink);display:block}
+.step span{font-size:8.3pt;color:var(--muted)}
+.rules{margin-top:6mm;display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;font-size:8pt;color:var(--muted)}
+.rules b{display:block;color:var(--ink);font-family:var(--fh);font-size:8.5pt;margin-bottom:.6mm}
+.seller{margin-top:6mm;display:flex;align-items:center;gap:5mm;background:var(--ink);border-radius:5mm;padding:4.5mm 6mm;color:#D9D3C6}
+.seller .av{width:13mm;height:13mm;border-radius:50%;background:linear-gradient(135deg,var(--gold2),var(--gold));display:grid;place-items:center;font-family:var(--fh);font-weight:800;color:#1B1503;font-size:12pt;flex:none}
+.seller b{display:block;font-family:var(--fh);color:#fff;font-size:11pt}
+.seller span{font-size:8.5pt}
+.seller .cta{margin-left:auto;text-align:right}
+.seller .cta b{color:var(--gold2)}
+.valid{margin-top:4mm;text-align:center;font-size:8pt;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<!-- 1 · CAPA -->
+<section class="page cover">
+  <div class="bg"></div>
+  <div class="in">
+    <div style="display:flex;align-items:flex-start">
+      <div class="brand"><span class="mark">U</span><span><b>Unyflex</b><small>Faculdade Unypública</small></span></div>
+      <div class="num">Proposta comercial<b>PROP-FORN-2026-0001</b>Emitida em 01/12/2026</div>
+    </div>
+    <div class="title">
+      <span class="chip">Imersão presencial · 20 e 21/01/2027 · Curitiba</span>
+      <h1>Seja Fornecedor para o <em>Poder Público</em></h1>
+      <p class="sub">Dois dias de imersão prática para transformar prefeituras, câmaras e órgãos públicos em clientes, com quem ensina os municípios a montar a licitação.</p>
+      <div class="for">
+        <div><small>Preparada para</small><b>Construtora Exemplo Ltda</b><span>A/C Mariana Souza · Curitiba/PR</span></div>
+        <div><small>Participantes</small><b>3 pessoas</b><span>Consultoria de 1h para a empresa</span></div>
+        <div><small>Válida até</small><b>08/12/2026</b><span>Consultor: Frederico Weirich</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 · CARTA -->
+<section class="page">
+  <div class="pad">
+    <span class="eyebrow">Uma proposta para a Construtora Exemplo</span>
+    <h2 style="margin-top:3mm">Quem ensina o Governo a comprar <em>agora ensina sua empresa a vender.</em></h2>
+    <div class="letter">
+      <div>
+        <p>Olá, Mariana.</p>
+        <p>Toda prefeitura, câmara e órgão público do país compra o ano inteiro, por obrigação legal, com contrato assinado e pagamento previsto em orçamento. E compra de quem sabe participar.</p>
+        <p>A Unyflex e a Faculdade Unypública são referência em capacitar municípios a fazer suas licitações: agentes de contratação, pregoeiros, fiscais e procuradores passaram pelas nossas salas para aprender a comprar dentro da lei. Na Imersão Seja Fornecedor, esse conhecimento vira do avesso e é entregue à sua empresa.</p>
+        <p>Em dois dias, sua equipe vai entender como a necessidade nasce dentro do órgão, como o edital é montado, o que elimina um fornecedor antes da disputa e como participar de um pregão eletrônico. Depois, uma hora de consultoria individual olha para a sua empresa: o que vocês vendem, quem compra, o que falta na documentação e por onde começar.</p>
+        <p class="sig">Frederico Weirich<span>Consultor comercial · Unyflex</span></p>
+      </div>
+      <div class="ph" style="height:96mm"><img src="img/eventos/IMG_6740-800.webp" alt=""></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>+40 mil</b><span>servidores públicos capacitados</span></div>
+      <div class="stat"><b>+600</b><span>municípios atendidos pela Unyflex</span></div>
+      <div class="stat"><b>MEC</b><span>Faculdade Unypública, instituição credenciada</span></div>
+      <div class="stat"><b>16h</b><span>de extensão universitária certificada</span></div>
+    </div>
+    <p class="quote">"Quem conhece o processo por dentro participa em vantagem."</p>
+  </div>
+  <div class="foot"><span><b>UNYFLEX</b> · Proposta PROP-FORN-2026-0001</span><span>2</span></div>
+</section>
+
+<!-- 3 · A IMERSÃO -->
+<section class="page">
+  <div class="pad">
+    <span class="eyebrow">A imersão</span>
+    <h2 style="margin-top:3mm">Dois dias, presencial, <em>com quem decide do outro lado.</em></h2>
+    <div class="facts">
+      <div class="fact"><small>Datas</small><b>20 e 21 de janeiro de 2027</b><span>quarta e quinta-feira</span></div>
+      <div class="fact"><small>Horário</small><b>9h às 17h</b><span>intervalo de almoço das 12h às 14h</span></div>
+      <div class="fact"><small>Local</small><b>Sede Unyflex</b><span>Rua Voluntários da Pátria, 547 · Centro · Curitiba/PR</span></div>
+    </div>
+    <h3 style="margin-top:9mm;font-size:13pt">O que está incluso</h3>
+    <ul class="incl">
+      <li><span class="chk">✓</span><span><strong>16 horas de imersão presencial</strong> com aula prática e casos reais</span></li>
+      <li><span class="chk">✓</span><span><strong>Consultoria individual de 1 hora</strong> para a empresa, com o especialista escolhido</span></li>
+      <li><span class="chk">✓</span><span><strong>Simulação de pregão eletrônico</strong> ao vivo, demonstrada no telão</span></li>
+      <li><span class="chk">✓</span><span><strong>Materiais práticos e checklists</strong> de documentação e proposta</span></li>
+      <li><span class="chk">✓</span><span><strong>Coffee break</strong> pela manhã e à tarde, nos dois dias</span></li>
+      <li><span class="chk">✓</span><span><strong>Coquetel de encerramento</strong> com networking entre empresários</span></li>
+      <li><span class="chk">✓</span><span><strong>Certificado de extensão universitária</strong> de 16 horas, instituição credenciada pelo MEC</span></li>
+      <li><span class="chk">✓</span><span><strong>Gravação das aulas</strong> para quem precisar rever ou faltar a um dos dias</span></li>
+    </ul>
+    <div class="gallery">
+      <div class="ph"><img src="img/eventos/evento-cheio-1600.webp" alt=""></div>
+      <div class="ph"><img src="img/eventos/coffee-break-800.webp" alt=""></div>
+      <div class="ph"><img src="img/eventos/networking-800.webp" alt=""></div>
+      <div class="ph"><img src="img/eventos/IMG_5994-800.webp" alt=""></div>
+      <div class="ph"><img src="img/eventos/alunos-em-aula-800.webp" alt=""></div>
+    </div>
+  </div>
+  <div class="foot"><span><b>UNYFLEX</b> · Proposta PROP-FORN-2026-0001</span><span>3</span></div>
+</section>
+
+<!-- 4 · PROGRAMAÇÃO -->
+<section class="page">
+  <div class="pad">
+    <span class="eyebrow">Programação · 6 módulos</span>
+    <h2 style="margin-top:3mm">Do zero <em>ao primeiro pregão.</em></h2>
+    <div class="days">
+      <div class="day">
+        <div class="dh"><small>Dia 1 · quarta-feira</small><b>20 de janeiro</b><em>Entrando no mercado governamental</em></div>
+        <div class="db">
+          <div class="slot"><span class="t">09h00</span><div><h4>Módulo 1 · Como o Governo compra</h4><p>A lógica da Lei nº 14.133/2021, quem compra dentro dos órgãos, as modalidades e as oportunidades reservadas a micro e pequenas empresas.</p></div></div>
+          <div class="slot brk"><span class="t">manhã</span><div><h4>Coffee break</h4></div></div>
+          <div class="slot"><span class="t"></span><div><h4>Módulo 2 · Encontrando oportunidades</h4><p>Onde procurar editais, como ler os requisitos, identificar riscos e avaliar a viabilidade antes de participar.</p></div></div>
+          <div class="slot brk"><span class="t">12h00</span><div><h4>Intervalo de almoço (livre)</h4></div></div>
+          <div class="slot"><span class="t">14h00</span><div><h4>Módulo 3 · Credenciamento e sistemas oficiais</h4><p>Oficina no Compras.gov.br: credenciamento, cadastro da empresa e documentação, com demonstração de tela.</p></div></div>
+          <div class="slot brk"><span class="t">tarde</span><div><h4>Coffee break</h4></div></div>
+        </div>
+      </div>
+      <div class="day">
+        <div class="dh"><small>Dia 2 · quinta-feira</small><b>21 de janeiro</b><em>Como participar e vencer</em></div>
+        <div class="db">
+          <div class="slot"><span class="t">09h00</span><div><h4>Módulo 4 · Construção da proposta</h4><p>Documentação exigida, formação de preço, competitividade e os erros que eliminam fornecedores antes da disputa.</p></div></div>
+          <div class="slot brk"><span class="t">manhã</span><div><h4>Coffee break</h4></div></div>
+          <div class="slot"><span class="t"></span><div><h4>Módulo 5 · Pregão e dispensa eletrônica</h4><p>Disputa, envio de propostas, fase de lances e estratégia, com simulação de pregão eletrônico ao vivo.</p></div></div>
+          <div class="slot brk"><span class="t">12h00</span><div><h4>Intervalo de almoço (livre)</h4></div></div>
+          <div class="slot"><span class="t">14h00</span><div><h4>Módulo 6 · Habilitação e contrato</h4><p>Certidões, regularidade fiscal, habilitação, execução contratual e relacionamento com o órgão.</p></div></div>
+          <div class="slot cq"><span class="t">17h00</span><div><h4>Coquetel de encerramento e networking</h4><p>Com professores, especialistas e empresários da turma.</p></div></div>
+        </div>
+      </div>
+    </div>
+    <p class="note">Ao final, sua empresa sai cadastrada e orientada no Compras.gov.br. Horários dos módulos podem ser ajustados pela coordenação.</p>
+  </div>
+  <div class="foot"><span><b>UNYFLEX</b> · Proposta PROP-FORN-2026-0001</span><span>4</span></div>
+</section>
+
+<!-- 5 · CONSULTORIA -->
+<section class="page dark">
+  <div class="pad">
+    <div class="consult-top">
+      <div>
+        <span class="badge">★ O diferencial</span>
+        <h2>1 hora de consultoria com <em>quem ensina os municípios a montar a licitação.</em></h2>
+        <p style="margin-top:4mm;font-size:10.5pt;color:#C8C0B0">Quem ensina a montar o edital sabe exatamente o que ele vai cobrar de quem quer vender. Nessa hora o assunto não é a lei. É a sua empresa.</p>
+      </div>
+      <div class="cbox">
+        <h4>O que vocês analisam juntos</h4>
+        <ul>
+          <li><span class="chk">✓</span>O que a empresa vende e quais órgãos compram isso</li>
+          <li><span class="chk">✓</span>Em quais portais e modalidades procurar primeiro</li>
+          <li><span class="chk">✓</span>O que falta na documentação para ser habilitada</li>
+          <li><span class="chk">✓</span>Por qual oportunidade faz sentido começar</li>
+        </ul>
+      </div>
+    </div>
+    <div class="howto">
+      <div><b>60 dias</b><span>para agendar depois do evento, ou antes, se a empresa já tiver uma licitação em vista</span></div>
+      <div><b>Presencial ou online</b><span>na sede da Unyflex ou por videochamada, agendada com a nossa secretaria</span></div>
+      <div><b>1 hora por empresa</b><span>com o especialista que a empresa escolher entre professores e mentores</span></div>
+    </div>
+    <h3 style="margin-top:8mm;font-size:12pt">Especialistas disponíveis</h3>
+    <div class="mentors">
+      <div class="mentor"><img src="img/pessoas/prof-rafael.webp" alt=""><div><small>Professor</small><b>Rafael Costa</b><span>Procurador-Chefe na PGE/PR, obras e engenharia</span></div></div>
+      <div class="mentor"><img src="img/pessoas/prof-jose-augusto.webp" alt=""><div><small>Professor</small><b>José Augusto</b><span>Procurador da Câmara Municipal de Curitiba</span></div></div>
+      <div class="mentor"><img src="img/pessoas/prof-gabriela.webp" alt=""><div><small>Professora</small><b>Gabriela Lira</b><span>Consultora jurídica e parecerista, ex-Procuradora do Estado do Acre</span></div></div>
+      <div class="mentor"><img src="img/pessoas/mentor-vicente.webp" alt=""><div><small>Licitações e compliance</small><b>Vicente Natalino Silva</b><span>Advogado, mais de 20 anos em licitações e contratos</span></div></div>
+      <div class="mentor"><img src="img/pessoas/mentor-fernanda.webp" alt=""><div><small>Regulamentos e processos</small><b>Fernanda Cersósimo</b><span>Advogada, credenciada no Sebrae/MS em compras</span></div></div>
+      <div class="mentor"><img src="img/pessoas/mentor-giovani.webp" alt=""><div><small>Pregão e Compras.gov.br</small><b>Giovani Piovan</b><span>Agente de Contratação e Pregoeiro municipal</span></div></div>
+    </div>
+    <p class="quote" style="color:#fff;border-color:var(--gold2);margin-top:9mm">Sua empresa não sai com uma apostila. <span style="color:var(--gold2)">Sai com um plano.</span></p>
+  </div>
+  <div class="foot"><span><b>UNYFLEX</b> · Proposta PROP-FORN-2026-0001</span><span>5</span></div>
+</section>
+
+<!-- 6 · PROFESSORES -->
+<section class="page">
+  <div class="pad">
+    <span class="eyebrow">Corpo docente</span>
+    <h2 style="margin-top:3mm">Professores que escrevem as regras <em>do outro lado da mesa.</em></h2>
+    <div class="profs">
+      <div class="prof"><img src="img/pessoas/prof-rafael.webp" alt=""><div class="b">
+        <h3>Rafael Costa</h3>
+        <div class="role">Procurador-Chefe da Procuradoria Consultiva de Obras e Serviços de Engenharia · PGE/PR</div>
+        <p>Há mais de oito anos na Procuradoria-Geral do Estado do Paraná. Doutorando e Mestre em Direito pela UFPR, especialista em Direito Administrativo pela PUC Minas e bacharel pela UFMG. Presidiu os grupos que elaboraram o regulamento paranaense da Lei nº 14.133/2021 para obras, serviços de engenharia, convênios e termos de cooperação, e é membro fixo da comissão de padronização de minutas de editais da PGE/PR. Autor de "Convênios Administrativos" e coautor de "Contrato Público Built to Suit" (Editora Fórum).</p>
+        <div class="tags"><span>Lei 14.133/2021</span><span>Obras e engenharia</span><span>Editais</span></div>
+      </div></div>
+      <div class="prof"><img src="img/pessoas/prof-jose-augusto.webp" alt=""><div class="b">
+        <h3>José Augusto</h3>
+        <div class="role">Procurador da Câmara Municipal de Curitiba</div>
+        <p>Atua na área de licitações e contratos administrativos. Pós-graduado em Direito Público, Direito do Trabalho e Direito Previdenciário pela Universidade Anhanguera-Uniderp, com graduação em Direito pela Universidade de Cuiabá.</p>
+        <div class="tags"><span>Licitações</span><span>Contratos administrativos</span><span>Poder Legislativo</span></div>
+      </div></div>
+      <div class="prof"><img src="img/pessoas/prof-gabriela.webp" alt=""><div class="b">
+        <h3>Gabriela Lira</h3>
+        <div class="role">Consultora Jurídica e Parecerista</div>
+        <p>Mestre em Governança e Planejamento Público pela UTFPR e especialista em Direito Constitucional e Tributário, com experiência em licitações e contratos e atuação como Procuradora do Estado do Acre.</p>
+        <div class="tags"><span>Governança pública</span><span>Pareceres</span><span>Contratos</span></div>
+      </div></div>
+    </div>
+  </div>
+  <div class="foot"><span><b>UNYFLEX</b> · Proposta PROP-FORN-2026-0001</span><span>6</span></div>
+</section>
+
+<!-- 7 · INVESTIMENTO -->
+<section class="page">
+  <div class="pad">
+    <span class="eyebrow">Investimento</span>
+    <h2 style="margin-top:3mm">A proposta da <em>Construtora Exemplo.</em></h2>
+    <div class="inv">
+      <div class="table">
+        <div class="hd"><b>Imersão Seja Fornecedor</b><span>3 participantes</span></div>
+        <div class="row"><span class="l">Valor de tabela para 3 participantes</span><span class="v">R$ 2.790,00</span></div>
+        <div class="row disc"><span class="l">Condição especial (10%)</span><span class="v">− R$ 279,00</span></div>
+        <div class="row"><span class="l">Valor por participante</span><span class="v">R$ 837,00</span></div>
+        <div class="row"><span class="l">Consultoria individual de 1 hora</span><span class="v">inclusa</span></div>
+        <div class="total"><div><small>Investimento total</small><b>R$ 2.511,00</b></div><span>em até 10x<br>de R$ 251,10</span></div>
+      </div>
+      <div class="pay">
+        <div class="payc hl"><small>Pix · 10% de desconto</small><b>R$ 2.259,90</b><span>à vista, com a vaga garantida na hora</span></div>
+        <div class="payc"><small>Cartão de crédito</small><b>10x de R$ 251,10</b><span>por link de pagamento</span></div>
+        <div class="payc"><small>Boleto ou depósito</small><b>R$ 2.511,00</b><span>nota fiscal emitida no CNPJ da empresa</span></div>
+      </div>
+    </div>
+    <h3 style="margin-top:8mm;font-size:12pt">Próximos passos</h3>
+    <div class="steps">
+      <div class="step"><span class="n">1</span><b>Aceite da proposta</b><span>Responda ao seu consultor confirmando os participantes.</span></div>
+      <div class="step"><span class="n">2</span><b>Contrato e pagamento</b><span>Enviamos o contrato e o link de pagamento na forma escolhida.</span></div>
+      <div class="step"><span class="n">3</span><b>Vaga garantida</b><span>A secretaria envia confirmação, lembretes e a localização.</span></div>
+    </div>
+    <div class="rules">
+      <div><b>Cancelamento</b>Reembolso integral até 7 dias antes do evento; depois disso, reembolso de 30% do valor.</div>
+      <div><b>Transferência</b>A vaga pode ser transferida para outra pessoa da empresa.</div>
+      <div><b>Ausência</b>Quem não comparecer pode participar da próxima edição sem custo.</div>
+    </div>
+    <div class="seller">
+      <span class="av">FW</span>
+      <div><b>Frederico Weirich</b><span>Consultor comercial · Unyflex</span></div>
+      <div class="cta"><b>(41) 99999-0000</b><span>frederico@unyflex.com.br</span></div>
+    </div>
+    <p class="valid">Proposta válida até 08/12/2026. A vaga fica garantida com a assinatura do contrato e o pagamento da inscrição.</p>
+  </div>
+  <div class="foot"><span><b>UNYFLEX</b> · Proposta PROP-FORN-2026-0001</span><span>7</span></div>
+</section>
+
+</body>
+</html>

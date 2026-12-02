@@ -1,0 +1,6 @@
+Fontes do documento de proposta (servidas localmente, sem Google Fonts na hora de gerar o PDF):
+  sora.woff2                     Sora (variável, 100–800), subconjunto latin — SIL Open Font License 1.1
+  inter.woff2                    Inter (variável, 100–900), subconjunto latin — SIL Open Font License 1.1
+  instrument-serif.woff2         Instrument Serif 400, subconjunto latin — SIL Open Font License 1.1
+  instrument-serif-italic.woff2  Instrument Serif 400 itálico, subconjunto latin — SIL Open Font License 1.1
+Origem: fonts.gstatic.com (Google Fonts), baixadas em 01/12/2026. Licença: https://openfontlicense.org

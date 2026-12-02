@@ -7,7 +7,7 @@
     // Lead da LP pode não ter empresa ($empresa null): telefones = WhatsApp informado + empresa.
     $telefones = $lead->telefonesDeContato();
     $fechado = in_array($lead->etapa, Lead::ETAPAS_FECHADAS, true);
-    $icones = ['ligacao' => 'phone', 'whatsapp' => 'message-circle', 'email' => 'mail', 'nota' => 'sticky-note', 'mudanca_etapa' => 'git-commit-horizontal', 'tarefa' => 'calendar-clock'];
+    $icones = ['ligacao' => 'phone', 'whatsapp' => 'message-circle', 'email' => 'mail', 'nota' => 'sticky-note', 'mudanca_etapa' => 'git-commit-horizontal', 'tarefa' => 'calendar-clock', 'proposta' => 'file-signature'];
     $emailContato = $lead->contato_email ?: $empresa?->email;
 @endphp
 
@@ -30,6 +30,9 @@
             </div>
         </div>
         <div class="fx-actions">
+            @if ($propostasInstaladas && ! in_array($lead->etapa, ['opt_out', 'perdido'], true))
+                <a href="{{ route('forn.propostas.create', ['lead' => $lead->id]) }}" class="btn btn-gold"><i data-lucide="file-signature"></i> Gerar proposta</a>
+            @endif
             @if ($empresa)
                 <a href="{{ route('forn.empresas.show', $empresa) }}" class="btn btn-outline-gold"><i data-lucide="building-2"></i> Empresa</a>
             @endif
@@ -108,8 +111,8 @@
                         <div class="small fx-muted"><s>{{ F::telefone($inv) }}</s> marcado como inválido</div>
                     @endforeach
                     @if ($telefones && ! $lead->podeWhatsapp() && $lead->etapa !== 'opt_out')
-                        <p class="small fx-muted mt-2 mb-0"><i data-lucide="info" style="width:14px;height:14px"></i> O WhatsApp é liberado depois de uma ligação atendida (regra de opt-in da Meta).</p>
-                    @elseif ($lead->lp_inscrito_em && $lead->etapa !== 'opt_out' && ! $lead->primeiro_atendimento_em)
+                        <p class="small fx-muted mt-2 mb-0"><i data-lucide="info" style="width:14px;height:14px"></i> Registre uma tentativa de ligação antes de abrir o WhatsApp (regra de opt-in da Meta).</p>
+                    @elseif ($lead->lp_inscrito_em && $lead->etapa !== 'opt_out' && ! $lead->temLigacaoRegistrada())
                         <p class="small fx-muted mt-2 mb-0"><i data-lucide="info" style="width:14px;height:14px"></i> WhatsApp liberado: a pessoa pediu contato pelo WhatsApp na pré-inscrição (consentimento registrado).</p>
                     @endif
                     @if ($lead->contato_email)<div class="mt-2 small"><i data-lucide="mail" style="width:14px;height:14px"></i> <a href="mailto:{{ $lead->contato_email }}">{{ $lead->contato_email }}</a> <span class="fx-muted">(contato)</span></div>@endif
@@ -249,6 +252,39 @@
                     </div>
                 </div>
             @endunless
+
+            @if ($propostas->isNotEmpty())
+                @php($destaque = $propostas->first())
+                <div class="fx-card mb-3" id="propostas">
+                    <div class="fx-card__head"><h2><i data-lucide="file-signature" style="width:17px;height:17px"></i> Propostas</h2>
+                        @if ($lead->inscricoes_vendidas)<small>{{ $lead->inscricoes_vendidas }} inscrição(ões) vendida(s) · {{ F::moeda($lead->valor_vendido) }}</small>@endif</div>
+                    <div class="fx-card__body">
+                        <div class="d-flex justify-content-between gap-2 flex-wrap align-items-start">
+                            <div>
+                                <a href="{{ route('forn.propostas.show', $destaque) }}" class="fw-bold fx-mono text-decoration-none">{{ $destaque->numero ?: 'Rascunho #'.$destaque->id }}</a>
+                                @include('fornecedores._partials.status-proposta', ['status' => $destaque->status])
+                                <div class="small mt-1">{{ $destaque->participantes }} participante(s) · <strong>{{ F::moeda($destaque->valor_final) }}</strong>@if ($destaque->desconto_percentual > 0) · {{ \App\Services\Fornecedores\PropostaService::pct($destaque->desconto_percentual) }} de desconto @endif · válida até {{ F::data($destaque->validade) }}</div>
+                                <div class="small fx-muted" data-visualizacoes-ficha>@if ($destaque->visualizacoes)aberta {{ $destaque->visualizacoes }}x, última {{ F::quando($destaque->ultima_visualizacao_em) }}@elseif ($destaque->numero)ainda não aberta pelo cliente @endif</div>
+                            </div>
+                            <div class="d-flex gap-2 flex-wrap">
+                                <a href="{{ route('forn.propostas.show', $destaque) }}" class="btn btn-sm btn-outline-gold">Abrir</a>
+                                @if ($destaque->numero && ! in_array($destaque->status, ['rascunho', 'aguardando_aprovacao', 'cancelada'], true))
+                                    <a href="{{ route('forn.propostas.pdf', $destaque) }}" class="btn btn-sm btn-ghost" target="_blank" rel="noopener"><i data-lucide="file-down"></i> PDF</a>
+                                @endif
+                            </div>
+                        </div>
+                        @if ($propostas->count() > 1)
+                            <div class="small fw-semibold mt-3 mb-1">Histórico</div>
+                            <ul class="list-unstyled small mb-0">
+                                @foreach ($propostas->slice(1) as $h)
+                                    <li class="d-flex justify-content-between gap-2 py-1 border-top"><a href="{{ route('forn.propostas.show', $h) }}" class="fx-mono">{{ $h->numero ?: 'rascunho #'.$h->id }}</a>
+                                        <span>@include('fornecedores._partials.status-proposta', ['status' => $h->status]) {{ F::moeda($h->valor_final) }} · {{ F::quando($h->emitida_em ?? $h->created_at) }}</span></li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    </div>
+                </div>
+            @endif
 
             @if ($tarefas->isNotEmpty())
                 <div class="fx-card mb-3">

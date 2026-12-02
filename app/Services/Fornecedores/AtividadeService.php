@@ -11,7 +11,8 @@ use InvalidArgumentException;
 
 /**
  * Registro do dia a dia: ligações (com etapa automática), retornos agendados, WhatsApp, notas.
- *   atendeu        → contatado (se estava em novo/em_rota) e libera o WhatsApp
+ *   qualquer ligação registrada libera o WhatsApp (regra de 01/12/2026: inclusive não atendeu/caixa postal)
+ *   atendeu        → contatado (se estava em novo/em_rota)
  *   retornar       → exige data/hora; cria tarefa na agenda; contatado
  *   interessado    → interessado
  *   sem_interesse  → perdido ("Sem interesse")
@@ -20,7 +21,7 @@ use InvalidArgumentException;
  */
 class AtividadeService
 {
-    /** Resultados que indicam que alguém atendeu a ligação (contam como opt-in para WhatsApp). */
+    /** Resultados que indicam que alguém atendeu a ligação (marcam primeiro_atendimento_em). */
     public const ATENDIDOS = ['atendeu', 'retornar', 'interessado', 'sem_interesse'];
 
     public function __construct(private LeadService $leads, private ScoreService $score) {}
@@ -52,6 +53,7 @@ class AtividadeService
             ]);
 
             $lead->ultimo_contato_em = now();
+            $lead->marcarLigacaoRegistrada(); // libera o WhatsApp já nesta requisição
             if (in_array($resultado, self::ATENDIDOS, true) && ! $lead->primeiro_atendimento_em) {
                 $lead->primeiro_atendimento_em = now();
             }
@@ -98,15 +100,15 @@ class AtividadeService
     }
 
     /**
-     * WhatsApp só depois de uma ligação atendida (opt-in da Meta) ou quando a pessoa pediu contato
-     * pelo WhatsApp na pré-inscrição da LP. Registra a atividade.
+     * WhatsApp só depois de uma ligação registrada, de qualquer resultado (opt-in da Meta), ou quando a
+     * pessoa pediu contato pelo WhatsApp na pré-inscrição da LP. Registra a atividade.
      */
     public function registrarWhatsapp(Lead $lead, Usuario $autor, string $telefone): LeadAtividade
     {
         if (! $lead->podeWhatsapp()) {
             throw new InvalidArgumentException($lead->etapa === 'opt_out'
                 ? 'Lead em opt-out: nenhum contato pode ser feito.'
-                : 'WhatsApp liberado só depois de uma ligação atendida (ou de uma pré-inscrição na LP).');
+                : 'Registre uma tentativa de ligação antes de abrir o WhatsApp.');
         }
 
         // Abrir o WhatsApp conta como contato: atualiza o último contato (e tira o lead da faixa

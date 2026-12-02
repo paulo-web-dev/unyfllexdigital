@@ -91,6 +91,23 @@ $fornRotas->group(function () {
         Route::post('/minha-rota/retomar-pulados', [$f.'MinhaRotaController', 'retomarPulados'])->name('rotas.minha.retomar');
         Route::get('/agenda', [$f.'AgendaController', 'index'])->name('agenda.index');
 
+        // Propostas (008) — todos os papéis; vendedor só vê as dos leads dele (PropostaController::acesso)
+        Route::get('/propostas', [$f.'PropostaController', 'index'])->name('propostas.index');
+        Route::get('/propostas/nova', [$f.'PropostaController', 'create'])->name('propostas.create');
+        Route::get('/propostas/leads', [$f.'PropostaController', 'buscarLeads'])->name('propostas.leads');
+        Route::post('/propostas', [$f.'PropostaController', 'store'])->name('propostas.store');
+        Route::get('/propostas/{proposta}', [$f.'PropostaController', 'show'])->name('propostas.show')->whereNumber('proposta');
+        Route::get('/propostas/{proposta}/editar', [$f.'PropostaController', 'edit'])->name('propostas.edit')->whereNumber('proposta');
+        Route::put('/propostas/{proposta}', [$f.'PropostaController', 'update'])->name('propostas.update')->whereNumber('proposta');
+        Route::post('/propostas/{proposta}/enviada', [$f.'PropostaController', 'enviada'])->name('propostas.enviada')->whereNumber('proposta');
+        Route::post('/propostas/{proposta}/whatsapp', [$f.'PropostaController', 'whatsapp'])->name('propostas.whatsapp')->whereNumber('proposta');
+        Route::post('/propostas/{proposta}/aceita', [$f.'PropostaController', 'aceita'])->name('propostas.aceita')->whereNumber('proposta');
+        Route::post('/propostas/{proposta}/paga', [$f.'PropostaController', 'paga'])->name('propostas.paga')->whereNumber('proposta');
+        Route::post('/propostas/{proposta}/recusada', [$f.'PropostaController', 'recusada'])->name('propostas.recusada')->whereNumber('proposta');
+        Route::post('/propostas/{proposta}/cancelar', [$f.'PropostaController', 'cancelar'])->name('propostas.cancelar')->whereNumber('proposta');
+        Route::get('/propostas/{proposta}/pdf', [$f.'PropostaController', 'pdf'])->name('propostas.pdf')->whereNumber('proposta');
+        Route::get('/propostas/{proposta}/imprimir', [$f.'PropostaController', 'imprimir'])->name('propostas.imprimir')->whereNumber('proposta');
+
         // Coleta e operação — admin e gestor
         Route::middleware('forn.papel:admin,gestor')->group(function () use ($f) {
             Route::get('/buscas', [$f.'BuscaController', 'index'])->name('buscas.index');
@@ -161,6 +178,10 @@ $fornRotas->group(function () {
             Route::delete('/leads/{lead}', [$f.'LeadController', 'excluir'])->name('leads.excluir')->whereNumber('lead');
             Route::get('/configuracoes', [$f.'ConfiguracaoController', 'index'])->name('configuracoes.index');
             Route::put('/configuracoes', [$f.'ConfiguracaoController', 'update'])->name('configuracoes.update');
+            Route::put('/configuracoes/propostas', [$f.'ConfiguracaoController', 'propostas'])->name('configuracoes.propostas');
+            // Propostas: aprovação de desconto acima do limite (só admin)
+            Route::post('/propostas/{proposta}/aprovar', [$f.'PropostaController', 'aprovar'])->name('propostas.aprovar')->whereNumber('proposta');
+            Route::post('/propostas/{proposta}/recusar-desconto', [$f.'PropostaController', 'recusarDesconto'])->name('propostas.recusar-desconto')->whereNumber('proposta');
         });
     });
 });
@@ -223,6 +244,13 @@ Route::get('/sejafornecedor', [\App\Http\Controllers\Lp\SejaFornecedorController
 Route::post('/sejafornecedor', [\App\Http\Controllers\Lp\SejaFornecedorController::class, 'enviar'])
     ->name('lp.sejafornecedor.enviar')->middleware('throttle:lp-sejafornecedor');
 Route::get('/sejafornecedor/obrigado', [\App\Http\Controllers\Lp\SejaFornecedorController::class, 'obrigado'])->name('lp.sejafornecedor.obrigado');
+
+// ---- Link público da proposta (Fornecedores · 008): sem login, noindex; só a proposta do token ----
+Route::middleware('throttle:60,1')->group(function () {
+    Route::get('/proposta/{token}', [\App\Http\Controllers\Fornecedores\PropostaPublicaController::class, 'show'])->name('proposta.publica');
+    Route::get('/proposta/{token}/pdf', [\App\Http\Controllers\Fornecedores\PropostaPublicaController::class, 'pdf'])->name('proposta.publica.pdf');
+    Route::get('/proposta/{token}/imprimir', [\App\Http\Controllers\Fornecedores\PropostaPublicaController::class, 'imprimir'])->name('proposta.publica.imprimir');
+});
 
 // ── Auth ──────────────────────────────────────────────────────────────────
 Route::middleware('guest')->group(function () {

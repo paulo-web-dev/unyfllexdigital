@@ -21,6 +21,9 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 
 forn_teste_schema(1);
+// Relógio fixo ao meio-dia de Brasília: a bateria usa now() (UTC) como "hoje" e a validação usa o "hoje" de
+// Brasília. Entre 21h e 24h (Brasília) os dois discordavam e "data final no futuro" derrubava a bateria.
+Carbon\Carbon::setTestNow(Carbon\Carbon::parse(App\Services\Fornecedores\Tempo::hoje().' 12:00:00', 'America/Sao_Paulo'));
 
 echo "== CnpjValido\n";
 ok(CnpjValido::valido('11.222.333/0001-81'), 'CNPJ válido com máscara');

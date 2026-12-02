@@ -13,7 +13,7 @@ class LeadAtividade extends Model
 {
     public const TIPOS = [
         'ligacao' => 'Ligação', 'whatsapp' => 'WhatsApp', 'email' => 'E-mail', 'nota' => 'Nota',
-        'mudanca_etapa' => 'Mudança de etapa', 'tarefa' => 'Retorno/tarefa',
+        'mudanca_etapa' => 'Mudança de etapa', 'tarefa' => 'Retorno/tarefa', 'proposta' => 'Proposta',
     ];
 
     public const RESULTADOS = [

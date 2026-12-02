@@ -18,6 +18,7 @@
             ['rota' => 'forn.rotas.minha', 'ativo' => 'forn.rotas.minha*', 'icone' => 'phone-call', 'texto' => 'Minha rota', 'papeis' => ['vendedor']],
             ['rota' => 'forn.rotas.index', 'ativo' => ['forn.rotas.index', 'forn.rotas.show'], 'icone' => 'route', 'texto' => 'Rotas de ligação', 'papeis' => ['admin', 'gestor']],
             ['rota' => 'forn.agenda.index', 'ativo' => 'forn.agenda.*', 'icone' => 'calendar-clock', 'texto' => 'Agenda', 'papeis' => null],
+            ['rota' => 'forn.propostas.index', 'ativo' => 'forn.propostas.*', 'icone' => 'file-signature', 'texto' => 'Propostas', 'papeis' => null, 'se' => fn () => \App\Services\Fornecedores\Instalacao::propostas()],
         ],
         'Operação' => [
             ['rota' => 'forn.execucoes.index', 'ativo' => 'forn.execucoes.*', 'icone' => 'activity', 'texto' => 'Execuções', 'papeis' => ['admin', 'gestor']],
@@ -57,7 +58,7 @@
         <nav class="fx-nav">
             @foreach ($menu as $secao => $itens)
                 @php
-                    $visiveis = array_filter($itens, fn ($i) => $i['papeis'] === null || ($fornUsuario && $fornUsuario->temPapel(...$i['papeis'])));
+                    $visiveis = array_filter($itens, fn ($i) => ($i['papeis'] === null || ($fornUsuario && $fornUsuario->temPapel(...$i['papeis']))) && (! isset($i['se']) || ($i['se'])()));
                 @endphp
                 @if (count($visiveis))
                     <div class="fx-nav__label">{{ $secao }}</div>

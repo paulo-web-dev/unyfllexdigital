@@ -195,5 +195,44 @@
                 </div>
             </div>
         </form>
+
+        @if ($propostas ?? false)
+            @php($pc = $comercial)
+            <form method="POST" action="{{ route('forn.configuracoes.propostas') }}" class="mt-4" id="config-propostas">
+                @csrf @method('PUT')
+                <div class="fx-card">
+                    <div class="fx-card__head"><h2><i data-lucide="file-signature" style="width:17px;height:17px"></i> Propostas · Imersão Seja Fornecedor</h2>
+                        <small>vale para as propostas novas; as já geradas guardam os valores do dia</small></div>
+                    <div class="fx-card__body">
+                        <div class="row g-3">
+                            <div class="col-md-3"><label class="form-label small" for="pp-1">Individual (R$)</label><input id="pp-1" name="tabela_1" class="form-control form-control-sm" inputmode="decimal" value="{{ old('tabela_1', number_format((float) $pc['tabela'][1], 2, ',', '.')) }}"></div>
+                            <div class="col-md-3"><label class="form-label small" for="pp-2">2 participantes (R$)</label><input id="pp-2" name="tabela_2" class="form-control form-control-sm" inputmode="decimal" value="{{ old('tabela_2', number_format((float) $pc['tabela'][2], 2, ',', '.')) }}"></div>
+                            <div class="col-md-3"><label class="form-label small" for="pp-5">Equipe de 5 (R$)</label><input id="pp-5" name="tabela_5" class="form-control form-control-sm" inputmode="decimal" value="{{ old('tabela_5', number_format((float) $pc['tabela'][5], 2, ',', '.')) }}"></div>
+                            <div class="col-md-3"><label class="form-label small" for="pp-extra">Por pessoa acima de 5 (R$)</label><input id="pp-extra" name="pessoa_extra" class="form-control form-control-sm" inputmode="decimal" value="{{ old('pessoa_extra', number_format((float) $pc['pessoa_extra'], 2, ',', '.')) }}"></div>
+                            <div class="col-12 form-text mt-0">3 e 4 participantes: proporcional entre 2 e 5. O preço por pessoa não pode subir com mais participantes (a tela recusa).</div>
+                            <div class="col-md-3"><label class="form-label small" for="pp-pix">Desconto do Pix (%)</label><input type="number" id="pp-pix" name="pix_percentual" min="0" max="50" step="0.5" class="form-control form-control-sm" value="{{ old('pix_percentual', $pc['pix_percentual']) }}"></div>
+                            <div class="col-md-3"><label class="form-label small" for="pp-parc">Parcelas no cartão</label><input type="number" id="pp-parc" name="parcelas" min="1" max="24" class="form-control form-control-sm" value="{{ old('parcelas', $pc['parcelas']) }}"></div>
+                            <div class="col-md-6 d-flex align-items-end">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="pp-acumula" name="pix_acumula_desconto" value="1" @checked(old('pix_acumula_desconto', $pc['pix_acumula_desconto']))>
+                                    <label class="form-check-label" for="pp-acumula"><strong>Pix acumula com desconto do vendedor</strong><br><span class="small fx-muted">Desligado: o Pix só vale quando não houver desconto do vendedor.</span></label>
+                                </div>
+                            </div>
+                            <div class="col-md-3"><label class="form-label small" for="pp-dv">Desconto máx. do vendedor (%)</label><input type="number" id="pp-dv" name="desconto_max_vendedor" min="0" max="99" step="0.5" class="form-control form-control-sm" value="{{ old('desconto_max_vendedor', $pc['desconto_max_vendedor']) }}"></div>
+                            <div class="col-md-3"><label class="form-label small" for="pp-dg">Desconto máx. do gestor (%)</label><input type="number" id="pp-dg" name="desconto_max_gestor" min="0" max="99" step="0.5" class="form-control form-control-sm" value="{{ old('desconto_max_gestor', $pc['desconto_max_gestor']) }}"></div>
+                            <div class="col-md-3"><label class="form-label small" for="pp-val">Validade padrão (dias)</label><input type="number" id="pp-val" name="validade_dias" min="1" max="60" class="form-control form-control-sm" value="{{ old('validade_dias', $pc['validade_dias']) }}"></div>
+                            <div class="col-md-3"><label class="form-label small" for="pp-ult">Última data de venda</label><input type="date" id="pp-ult" name="ultima_data_venda" class="form-control form-control-sm" value="{{ old('ultima_data_venda', $pc['ultima_data_venda']) }}"></div>
+                            <div class="col-md-3"><label class="form-label small" for="pp-mt">Meta da turma (inscrições)</label><input type="number" id="pp-mt" name="meta_total" min="0" max="10000" class="form-control form-control-sm" value="{{ old('meta_total', $pc['meta_total']) }}"></div>
+                            <div class="col-md-3"><label class="form-label small" for="pp-mv">Meta por vendedor</label><input type="number" id="pp-mv" name="meta_por_vendedor" min="0" max="10000" class="form-control form-control-sm" value="{{ old('meta_por_vendedor', $pc['meta_por_vendedor']) }}"></div>
+                            <div class="col-md-3"><label class="form-label small" for="pp-vagas">Vagas da turma</label><input type="number" id="pp-vagas" name="vagas" min="0" max="10000" class="form-control form-control-sm" value="{{ old('vagas', $pc['vagas']) }}"></div>
+                            <div class="col-md-3"><label class="form-label small" for="pp-com">Comissão (%)</label><input type="number" id="pp-com" name="comissao_percentual" min="0" max="50" step="0.5" class="form-control form-control-sm" value="{{ old('comissao_percentual', $pc['comissao_percentual']) }}"></div>
+                            <div class="col-md-3"><label class="form-label small" for="pp-bv">Bônus (R$)</label><input id="pp-bv" name="bonus_valor" class="form-control form-control-sm" inputmode="decimal" value="{{ old('bonus_valor', number_format((float) $pc['bonus_valor'], 2, ',', '.')) }}"></div>
+                            <div class="col-md-3"><label class="form-label small" for="pp-ba">Bônus para quem vender acima de (R$)</label><input id="pp-ba" name="bonus_acima_de" class="form-control form-control-sm" inputmode="decimal" value="{{ old('bonus_acima_de', number_format((float) $pc['bonus_acima_de'], 2, ',', '.')) }}"></div>
+                        </div>
+                        <button class="btn btn-gold mt-3"><i data-lucide="save"></i> Salvar regras das propostas</button>
+                    </div>
+                </div>
+            </form>
+        @endif
     @endunless
 @endsection

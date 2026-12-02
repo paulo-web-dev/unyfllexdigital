@@ -41,6 +41,8 @@ class ConfigService
         'cotacao_dolar' => null, // vazio de propósito: sem cotação o modo automático não roda
         'leads_perdedor_ata' => true,
         'perdedor_recente_dias' => 60,
+        // Propostas (008): sobrescritas do admin sobre config('imersao_sejafornecedor.comercial'). Ver comercial().
+        'propostas' => [],
     ];
 
     private static ?array $cache = null;
@@ -75,6 +77,18 @@ class ConfigService
         }
 
         return self::$cache = $valores;
+    }
+
+    /**
+     * Regras comerciais do gerador de propostas: padrões do config/imersao_sejafornecedor.php
+     * com as sobrescritas salvas em Configurações › Propostas (só as chaves conhecidas).
+     */
+    public function comercial(): array
+    {
+        $base = (array) config('imersao_sejafornecedor.comercial', []);
+        $sobrescritas = array_intersect_key((array) $this->get('propostas', []), $base);
+
+        return array_replace($base, $sobrescritas);
     }
 
     public function salvar(array $valores, ?int $usuarioId = null): void

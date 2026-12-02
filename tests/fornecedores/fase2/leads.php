@@ -45,16 +45,21 @@ foreach ([$gestor, $admin] as $u) {
 como($vend1);
 $r = req('POST', "/fornecedores/leads/{$l1->id}/atividades", ['tipo' => 'ligacao', 'resultado' => 'retornar']);
 ok($l1->fresh()->etapa === 'novo' && LeadAtividade::where('lead_id', $l1->id)->count() === 0, '"retornar" sem data é recusado');
-ok(req('POST', "/fornecedores/leads/{$l1->id}/whatsapp", ['telefone' => '41999990001'])->getStatusCode() === 302 && LeadAtividade::where('lead_id', $l1->id)->where('tipo', 'whatsapp')->doesntExist(), 'WhatsApp bloqueado antes de uma ligação atendida');
+ok(req('POST', "/fornecedores/leads/{$l1->id}/whatsapp", ['telefone' => '41999990001'])->getStatusCode() === 302 && LeadAtividade::where('lead_id', $l1->id)->where('tipo', 'whatsapp')->doesntExist()
+    && str_contains((string) session('error'), 'Registre uma tentativa de ligação antes'), 'WhatsApp bloqueado antes de qualquer ligação ("Registre uma tentativa de ligação antes")');
+ok(str_contains(req('GET', "/fornecedores/leads/{$l1->id}")->getContent(), 'Registre uma tentativa de ligação antes'), 'ficha sem ligação: aviso "Registre uma tentativa de ligação antes"');
 req('POST', "/fornecedores/leads/{$l1->id}/atividades", ['tipo' => 'ligacao', 'resultado' => 'nao_atendeu', 'telefone' => '4133330001']);
-ok($l1->fresh()->etapa === 'novo' && $l1->fresh()->ultimo_contato_em !== null, 'não atendeu: só registra a tentativa');
+ok($l1->fresh()->etapa === 'novo' && $l1->fresh()->ultimo_contato_em !== null && $l1->fresh()->primeiro_atendimento_em === null, 'não atendeu: só registra a tentativa');
+ok($l1->fresh()->podeWhatsapp(), 'regra de 01/12: "não atendeu" já libera o WhatsApp (qualquer ligação registrada)');
+$hFicha = req('GET', "/fornecedores/leads/{$l1->id}")->getContent();
+ok(str_contains($hFicha, 'action="'.route('forn.leads.whatsapp', $l1).'"') && ! str_contains($hFicha, 'Registre uma tentativa de ligação antes'), 'ficha depois de "não atendeu": botão de WhatsApp aparece e o aviso some');
 
 // 22h de Brasília agendando "amanhã 09:00"
 Carbon::setTestNow(Carbon::parse('2026-11-27 22:00:00', 'America/Sao_Paulo'));
 req('POST', "/fornecedores/leads/{$l1->id}/atividades", ['tipo' => 'ligacao', 'resultado' => 'atendeu', 'observacao' => 'Falou com a compradora', 'retorno' => '2026-11-28T09:00', 'telefone' => '4133330001']);
 $l1 = $l1->fresh();
 $tarefa = LeadAtividade::where('lead_id', $l1->id)->where('tipo', 'tarefa')->first();
-ok($l1->etapa === 'contatado' && $l1->primeiro_atendimento_em !== null, 'atendeu → contatado e libera WhatsApp');
+ok($l1->etapa === 'contatado' && $l1->primeiro_atendimento_em !== null, 'atendeu → contatado e marca o primeiro atendimento');
 ok($tarefa && $tarefa->getRawOriginal('agendado_para') === '2026-11-28 12:00:00' && $tarefa->usuario_id === $vend1->id, 'retorno 28/11 09:00 (Brasília) gravado 12:00 UTC na agenda da vendedora');
 ok($l1->proxima_acao_em && $l1->proxima_acao_em->eq($tarefa->agendado_para), 'próxima ação = retorno');
 $html = req('GET', "/fornecedores/leads/{$l1->id}")->getContent();
@@ -62,7 +67,7 @@ ok(str_contains($html, 'amanhã 09:00') && str_contains($html, '28/11/2026 09:00
 Carbon::setTestNow();
 
 $r = req('POST', "/fornecedores/leads/{$l1->id}/whatsapp", ['telefone' => '41999990001']);
-ok($r->getStatusCode() === 302 && str_starts_with($r->headers->get('Location'), 'https://wa.me/5541999990001') && LeadAtividade::where('lead_id', $l1->id)->where('tipo', 'whatsapp')->exists(), 'WhatsApp após atendimento: redireciona para wa.me e registra atividade');
+ok($r->getStatusCode() === 302 && str_starts_with($r->headers->get('Location'), 'https://wa.me/5541999990001') && LeadAtividade::where('lead_id', $l1->id)->where('tipo', 'whatsapp')->exists(), 'WhatsApp liberado: redireciona para wa.me e registra atividade');
 ok(req('POST', "/fornecedores/leads/{$l1->id}/whatsapp", ['telefone' => '11988887777'])->getStatusCode() === 302 && LeadAtividade::where('lead_id', $l1->id)->where('tipo', 'whatsapp')->count() === 1, 'WhatsApp só para telefone da empresa');
 
 $scoreAntes = $l1->score;

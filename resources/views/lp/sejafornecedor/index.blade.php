@@ -1,14 +1,18 @@
-{{-- LP "Seja Fornecedor para o Poder Público". Textos/visual = docs/fornecedores/lp-sejafornecedor/index.html;
-     preços, datas e pagamento = config/lp_sejafornecedor.php. --}}
+{{-- LP "Seja Fornecedor para o Poder Público". Textos/visual = docs/fornecedores/lp-sejafornecedor/index.html.
+     $c = LpSejaFornecedorConteudo::montar(): fatos do evento (config/imersao_sejafornecedor.php), o que é só da LP
+     (config/lp_sejafornecedor.php) e preços/Pix/parcelas calculados da tabela do gerador de propostas. --}}
 @extends('lp.sejafornecedor.layout')
-@php($c = config('lp_sejafornecedor'))
+@php
+    $c = $c ?? \App\Services\Fornecedores\LpSejaFornecedorConteudo::montar();
+    $im = $c['imersao']; $ev = $c['evento']; $pl = $c['planos_calc']; $pg = $c['pagamento'];
+@endphp
 
-@section('title', 'Seja Fornecedor para o Poder Público · Imersão '.$c['evento']['datas'].' · Unyflex')
+@section('title', 'Seja Fornecedor para o Poder Público · Imersão '.$ev['datas'].' · Unyflex')
 
 @section('meta')
-<meta name="description" content="Imersão presencial de dois dias em {{ $c['evento']['cidade'] }} para ensinar sua empresa a vender para prefeituras, câmaras e órgãos públicos. Com consultoria individual de 1 hora com quem ensina os municípios a montar a licitação.">
+<meta name="description" content="Imersão presencial de dois dias em {{ $ev['cidade'] }} para ensinar sua empresa a vender para prefeituras, câmaras e órgãos públicos. Com consultoria individual de 1 hora com quem ensina os municípios a montar a licitação.">
 <meta property="og:title" content="Seja Fornecedor para o Poder Público · Imersão Unyflex">
-<meta property="og:description" content="Dois dias de imersão em {{ $c['evento']['cidade'] }}, {{ $c['evento']['datas'] }}. Consultoria individual de 1 hora inclusa.">
+<meta property="og:description" content="Dois dias de imersão em {{ $ev['cidade'] }}, {{ $ev['datas'] }}. Consultoria individual de 1 hora inclusa.">
 <meta property="og:image" content="{{ asset('lp/sejafornecedor/img/hero-1920.jpg') }}">
 <link rel="canonical" href="{{ route('lp.sejafornecedor.index') }}">
 @endsection
@@ -38,12 +42,12 @@
   <div class="hero-bg" aria-hidden="true"></div>
   <div class="wrap">
     <div>
-      <span class="date-chip"><span class="dot"></span>Imersão presencial · {{ $c['evento']['datas'] }} · {{ $c['evento']['cidade'] }}</span>
+      <span class="date-chip"><span class="dot"></span>Imersão presencial · {{ $ev['datas'] }} · {{ $ev['cidade'] }}</span>
       <h1 id="h1">Já ensinamos mais de 40 mil servidores a comprar. <span class="serif">Agora vamos ensinar sua empresa a vender.</span></h1>
       <p class="sub">Dois dias completos de imersão prática para transformar prefeituras, câmaras e órgãos públicos em clientes do seu negócio, com quem ensina os municípios a montar a licitação.</p>
       <ul class="hero-points">
         <li><span class="chk">✓</span><span><strong>Consultoria individual de 1 hora</strong> com o especialista que você escolher</span></li>
-        <li><span class="chk">✓</span><span>16 horas presenciais, {{ $c['evento']['dias_semana'] }}</span></li>
+        <li><span class="chk">✓</span><span>16 horas presenciais, {{ $ev['dias_semana'] }}</span></li>
         <li><span class="chk">✓</span><span>Coffee breaks e coquetel de networking no encerramento</span></li>
         <li><span class="chk">✓</span><span>Certificado de extensão pela Faculdade Unypública (MEC)</span></li>
       </ul>
@@ -53,9 +57,9 @@
     <div class="form-card" id="inscricao">
       <div id="formArea">
         <span class="eyebrow">Pré-inscrição · vagas limitadas</span>
-        <h3 style="margin-top:8px">Garanta seu lugar na {{ $c['evento']['turma'] }}</h3>
-        <div class="price-line"><strong>{{ $c['pagamento']['parcelado'] }}</strong><span>ou {{ $c['pagamento']['pix'] }} no Pix</span></div>
-        <div class="countdown" aria-label="Contagem regressiva para a imersão" data-alvo="{{ $c['evento']['inicio'] }}">
+        <h3 style="margin-top:8px">Garanta seu lugar na {{ $ev['turma'] }}</h3>
+        <div class="price-line"><strong>{{ $pg['parcelado'] }}</strong><span>ou {{ $pg['pix'] }} no Pix</span></div>
+        <div class="countdown" aria-label="Contagem regressiva para a imersão" data-alvo="{{ $ev['inicio'] }}">
           <div><b id="cd-d">--</b><small>dias</small></div>
           <div><b id="cd-h">--</b><small>horas</small></div>
           <div><b id="cd-m">--</b><small>min</small></div>
@@ -81,7 +85,7 @@
             <div class="field{{ $errors->has('cnpj') ? ' err' : '' }}"><label for="f-cnpj">CNPJ <em>(opcional)</em></label><input id="f-cnpj" name="cnpj" inputmode="numeric" placeholder="00.000.000/0000-00" value="{{ old('cnpj') }}"><div class="msg">CNPJ inválido.</div></div>
             <div class="field{{ $errors->has('plano') ? ' err' : '' }}"><label for="f-plano">Participação</label>
               <select id="f-plano" name="plano" required>
-                @foreach ($c['planos'] as $chave => $plano)
+                @foreach ($pl as $chave => $plano)
                 <option value="{{ $chave }}" @selected(old('plano') === $chave)>{{ $plano['opcao'] }}</option>
                 @endforeach
               </select><div class="msg">Escolha uma opção.</div></div>
@@ -104,7 +108,7 @@
 <div class="proof">
   <div class="wrap">
     <div><b><span>+</span>40 mil</b>servidores públicos capacitados pela Unyflex</div>
-    <div><b>Referência</b>em capacitar municípios a fazer suas licitações</div>
+    <div><b><span>+</span>600</b>municípios atendidos pela Unyflex</div>
     <div><b>MEC</b>Faculdade Unypública, instituição credenciada</div>
     <div><b>Procuradores</b>que atuam em licitações e contratos no dia a dia</div>
   </div>
@@ -176,7 +180,7 @@
       <div class="rv">
         <span class="badge">★ Incluso na sua inscrição</span>
         <h2>1 hora de consultoria individual com <span class="serif">quem ensina os municípios a montar a licitação.</span></h2>
-        <p class="lead" style="margin-top:18px">Quem ensina a montar o edital sabe exatamente o que ele vai cobrar de quem quer vender. Depois da imersão, você escolhe um dos nossos especialistas e marca uma hora só sua. Nessa hora o assunto não é a lei. <strong style="color:var(--ink)">É a sua empresa.</strong></p>
+        <p class="lead" style="margin-top:18px">Quem ensina a montar o edital sabe exatamente o que ele vai cobrar de quem quer vender. Você escolhe um dos nossos especialistas e marca uma hora para a sua empresa, {{ $im['consultoria']['formato'] }}, {{ $im['consultoria']['prazo'] }}. Nessa hora o assunto não é a lei. <strong style="color:var(--ink)">É a sua empresa.</strong></p>
       </div>
       <div class="consult-box rv">
         <h3>O que vocês analisam juntos</h3>
@@ -191,29 +195,19 @@
 
     <h3 class="rv" style="margin-bottom:18px">Escolha com quem você quer conversar</h3>
     <div class="mentors">
+      @foreach ($im['mentores'] as $m)
       <article class="mentor rv">
-        <img src="{{ asset('lp/sejafornecedor/img/pessoas/mentor-vicente.webp') }}" alt="Vicente Natalino Silva" loading="lazy">
-        <div class="body"><span class="area">Licitações e compliance</span><h3>Vicente Natalino Silva</h3><p>Advogado especialista em licitações e contratos administrativos, com mais de 20 anos de experiência em órgãos públicos e empresas privadas. Docente da Unyflex e da pós-graduação da Faculdade Unypública.</p></div>
+        <img src="{{ asset('lp/sejafornecedor/img/pessoas/'.$m['foto'].'.webp') }}" alt="{{ $m['nome_completo'] }}" loading="lazy">
+        <div class="body"><span class="area">{{ $m['area'] }}</span><h3>{{ $m['nome'] }}</h3><p>{{ $m['cv_lp'] }}</p></div>
       </article>
-      <article class="mentor rv">
-        <img src="{{ asset('lp/sejafornecedor/img/pessoas/mentor-fernanda.webp') }}" alt="Fernanda Sibeli Sotelo Teixeira Cersósimo" loading="lazy">
-        <div class="body"><span class="area">Regulamentos e processos</span><h3>Fernanda Cersósimo</h3><p>Advogada, mestranda em Administração Pública pela UFGD e especialista em licitações e contratos. Autora de regulamentos da Nova Lei de Licitações e credenciada no Sebrae/MS para consultoria em compras.</p></div>
-      </article>
-      <article class="mentor rv">
-        <img src="{{ asset('lp/sejafornecedor/img/pessoas/mentor-gabriela.webp') }}" alt="Gabriela Lira" loading="lazy">
-        <div class="body"><span class="area">Licitações e contratos</span><h3>Gabriela Lira</h3><p>Consultora jurídica e parecerista. Mestre em Governança e Planejamento Público (UTFPR), com experiência em licitações e contratos e atuação como Procuradora do Estado do Acre.</p></div>
-      </article>
-      <article class="mentor rv">
-        <img src="{{ asset('lp/sejafornecedor/img/pessoas/mentor-giovani.webp') }}" alt="Giovani Piovan" loading="lazy">
-        <div class="body"><span class="area">Pregão e Compras.gov.br</span><h3>Giovani Piovan</h3><p>Agente de Contratação e Pregoeiro da Prefeitura de Formosa do Oeste (PR). MBA em Licitações e Contratos (Lei 14.133/2021), com prática diária de pregão eletrônico no Compras.gov.br.</p></div>
-      </article>
+      @endforeach
     </div>
 
     <div class="consult-foot rv">
       <p>Você não sai com uma apostila. <span class="serif">Sai com um plano para a sua empresa.</span></p>
       <a class="btn btn-gold" href="#inscricao">Garantir minha consultoria <span class="arrow">→</span></a>
     </div>
-    <p class="cta-note" style="margin-top:12px;text-align:center">Consultoria individual de 1 hora, agendada por você em até 30 dias depois da imersão.</p>
+    <p class="cta-note" style="margin-top:12px;text-align:center">Consultoria de {{ $im['consultoria']['duracao'] }}, {{ $im['consultoria']['formato'] }}, agendada {{ $im['consultoria']['prazo'] }}.</p>
   </div>
 </section>
 
@@ -223,21 +217,21 @@
     <div class="rv">
       <span class="eyebrow">Programação completa · 6 módulos</span>
       <h2 style="margin-top:14px">Dois dias para sair do zero <span class="serif">ao primeiro pregão.</span></h2>
-      <p class="lead" style="margin-top:16px">Aula prática, demonstração de tela, simulação de pregão eletrônico ao vivo e análise de casos reais, na nossa sede em Curitiba.</p>
+      <p class="lead" style="margin-top:16px">Aula prática, demonstração de tela, simulação de pregão eletrônico ao vivo e análise de casos reais, na nossa sede em {{ $ev['cidade'] }}. Das {{ $ev['horario_completo'] }}.</p>
     </div>
     <div class="days">
       <article class="day rv">
-        <div class="day-head"><div class="when"><small>{{ $c['evento']['dia1']['rotulo'] }}</small><b>{{ $c['evento']['dia1']['data'] }}</b></div><div class="theme">Entrando no mercado governamental</div></div>
+        <div class="day-head"><div class="when"><small>{{ $ev['dia1']['rotulo'] }}</small><b>{{ $ev['dia1']['data'] }}</b></div><div class="theme">Entrando no mercado governamental</div></div>
         <div class="day-body">
           <div class="mod"><span class="num">01</span><div><h4>Como o Governo compra</h4><p>A lógica da Lei nº 14.133/2021, quem compra dentro dos órgãos, as principais modalidades, as oportunidades reservadas a micro e pequenas empresas e como identificar os mercados compatíveis com a sua atividade.</p></div></div>
           <div class="mod"><span class="num">02</span><div><h4>Encontrando oportunidades</h4><p>Onde procurar editais, como ler e interpretar os requisitos, identificar riscos e avaliar a viabilidade antes de decidir participar.</p></div></div>
           <span class="pill">☕ Coffee break</span>
-          <div class="mod"><span class="num">03</span><div><h4>Credenciamento e sistemas oficiais</h4><p>Oficina prática no Compras.gov.br: credenciamento, cadastro da empresa e documentação, passo a passo com demonstração de tela.</p></div></div>
+          <div class="mod"><span class="num">03</span><div><h4>Credenciamento e sistemas oficiais</h4><p>Oficina prática no Compras.gov.br: credenciamento, cadastro da empresa e documentação, passo a passo com demonstração de tela. Sua empresa sai cadastrada no Compras.gov.br.</p></div></div>
           <span class="pill">☕ Coffee break</span>
         </div>
       </article>
       <article class="day rv">
-        <div class="day-head"><div class="when"><small>{{ $c['evento']['dia2']['rotulo'] }}</small><b>{{ $c['evento']['dia2']['data'] }}</b></div><div class="theme">Como participar e vencer</div></div>
+        <div class="day-head"><div class="when"><small>{{ $ev['dia2']['rotulo'] }}</small><b>{{ $ev['dia2']['data'] }}</b></div><div class="theme">Como participar e vencer</div></div>
         <div class="day-body">
           <div class="mod"><span class="num">04</span><div><h4>Construção da proposta</h4><p>Composição da proposta, documentação exigida, formação de preço, competitividade e os erros que eliminam fornecedores antes mesmo da disputa.</p></div></div>
           <div class="mod"><span class="num">05</span><div><h4>Pregão e dispensa eletrônica</h4><p>Como funciona a disputa, envio de propostas, fase de lances e estratégia no certame, com simulação prática de um pregão eletrônico ao vivo.</p></div></div>
@@ -259,29 +253,17 @@
       <h2 style="margin-top:14px">Professores que escrevem as regras <span class="serif">do outro lado da mesa.</span></h2>
     </div>
     <div class="teachers">
+      @foreach ($im['professores'] as $p)
       <article class="teacher rv">
-        <div class="ph"><img src="{{ asset('lp/sejafornecedor/img/pessoas/prof-rafael.webp') }}" alt="Rafael Costa" loading="lazy"></div>
+        <div class="ph"><img src="{{ asset('lp/sejafornecedor/img/pessoas/'.$p['foto'].'.webp') }}" alt="{{ $p['nome'] }}" loading="lazy"></div>
         <div class="body">
-          <h3>Rafael Costa</h3>
-          <div class="role">Procurador-Chefe da Procuradoria Consultiva de Obras e Serviços de Engenharia, PGE/PR</div>
-          <p>Há mais de oito anos na PGE/PR. Doutorando e Mestre em Direito pela UFPR. Presidiu os grupos que elaboraram o regulamento paranaense da Lei nº 14.133/2021 para obras, serviços de engenharia e convênios, e é membro da comissão de padronização de minutas de editais da PGE/PR. Autor pela Editora Fórum.</p>
+          <h3>{{ $p['nome'] }}</h3>
+          <div class="role">{{ $p['cargo_lp'] }}</div>
+          <p>{{ $p['cv_lp'] }}</p>
         </div>
       </article>
-      <article class="teacher rv">
-        <div class="ph"><img src="{{ asset('lp/sejafornecedor/img/pessoas/prof-jose-augusto.webp') }}" alt="José Augusto" loading="lazy"></div>
-        <div class="body">
-          <h3>José Augusto</h3>
-          <div class="role">Procurador da Câmara Municipal de Curitiba</div>
-          <p>Atua na área de licitações e contratos administrativos. Pós-graduado em Direito Público, Direito do Trabalho e Direito Previdenciário pela Universidade Anhanguera-Uniderp, com graduação em Direito pela Universidade de Cuiabá.</p>
-        </div>
-      </article>
-      <article class="teacher rv">
-        <div class="ph"><img src="{{ asset('lp/sejafornecedor/img/pessoas/prof-gabriela.webp') }}" alt="Gabriela Lira" loading="lazy"></div>
-        <div class="body">
-          <h3>Gabriela Lira</h3>
-          <div class="role">Consultora Jurídica e Parecerista</div>
-          <p>Mestre em Governança e Planejamento Público (UTFPR), especialista em Direito Constitucional e Tributário, com experiência em licitações, contratos e atuação como Procuradora do Estado do Acre.</p>
-        </div>
+      @endforeach
+    </div>
       </article>
     </div>
   </div>
@@ -308,6 +290,7 @@
       <div class="rv"><b>Coffee breaks nos intervalos</b><span>Pausas para recarregar e conversar com quem está na mesma jornada.</span></div>
       <div class="rv"><b>Coquetel de encerramento</b><span>Quinta-feira termina com coquetel e networking com professores e empresários.</span></div>
       <div class="rv"><b>Certificado de extensão</b><span>Emitido pela Faculdade Unypública, instituição credenciada pelo MEC.</span></div>
+      <div class="rv"><b>Gravação das aulas</b><span>Quem faltar a um dos dias recebe a gravação. Materiais práticos e checklists para todos.</span></div>
     </div>
   </div>
 </section>
@@ -322,14 +305,15 @@
     <div class="plans">
       <article class="plan rv">
         <h3>Individual</h3><div class="who">Para o empresário ou o responsável comercial</div>
-        <div class="price"><small>R$</small><b>{{ $c['planos']['individual']['preco'] }}</b></div>
-        <div class="cond">{{ $c['planos']['individual']['cond'] }}</div>
-        <div class="per">{{ $c['planos']['individual']['per'] }}</div>
+        <div class="price"><small>R$</small><b>{{ $pl['individual']['preco'] }}</b></div>
+        <div class="cond">{{ $pl['individual']['parcela'] }} no cartão</div>
+        <div class="per">ou {{ $pl['individual']['pix'] }} no Pix ({{ $pg['pix_desconto'] }})</div>
         <ul>
           <li>2 dias de imersão presencial (16h)</li>
           <li>Consultoria individual de 1 hora</li>
           <li>Coffee breaks e coquetel de networking</li>
-          <li>Material didático</li>
+          <li>Materiais práticos e checklists</li>
+          <li>Gravação das aulas para quem faltar um dia</li>
           <li>Certificado de extensão (MEC)</li>
         </ul>
         <a class="btn btn-ghost" href="#inscricao" data-plano="individual">Quero participar</a>
@@ -337,31 +321,34 @@
       <article class="plan feat rv">
         <span class="flag">Traga seu sócio</span>
         <h3>2 participantes</h3><div class="who">Você e quem vai cuidar das licitações</div>
-        <div class="price"><small>R$</small><b>{{ $c['planos']['dupla']['preco'] }}</b></div>
-        <div class="cond">{{ $c['planos']['dupla']['cond'] }}</div>
-        <div class="per">{{ $c['planos']['dupla']['per'] }}</div>
+        <div class="price"><small>R$</small><b>{{ $pl['dupla']['preco'] }}</b></div>
+        <div class="cond">{{ $pl['dupla']['parcela'] }} no cartão · {{ $pl['dupla']['por_pessoa'] }} por participante</div>
+        <div class="per">ou {{ $pl['dupla']['pix'] }} no Pix ({{ $pg['pix_desconto'] }})</div>
         <ul>
           <li>Tudo do plano individual, para 2 pessoas</li>
-          <li>Consultoria de 1 hora para a empresa</li>
+          <li>Consultoria de 1 hora por empresa</li>
           <li>Os dois saem com o mesmo plano de ação</li>
+          <li>Economia de {{ $pl['dupla']['economia'] }} em relação a duas inscrições individuais</li>
         </ul>
         <a class="btn btn-gold" href="#inscricao" data-plano="dupla">Garantir 2 vagas <span class="arrow">→</span></a>
       </article>
       <article class="plan rv">
         <span class="flag">Melhor custo por pessoa</span>
         <h3>Equipe completa</h3><div class="who">5 participantes da mesma empresa</div>
-        <div class="price"><small>R$</small><b>{{ $c['planos']['equipe5']['preco'] }}</b></div>
-        <div class="cond">{{ $c['planos']['equipe5']['cond'] }}</div>
-        <div class="per">{{ $c['planos']['equipe5']['per'] }}</div>
+        <div class="price"><small>R$</small><b>{{ $pl['equipe5']['preco'] }}</b></div>
+        <div class="cond">{{ $pl['equipe5']['parcela'] }} no cartão · {{ $pl['equipe5']['por_pessoa'] }} por participante</div>
+        <div class="per">ou {{ $pl['equipe5']['pix'] }} no Pix ({{ $pg['pix_desconto'] }})</div>
         <ul>
           <li>Tudo do plano individual, para 5 pessoas</li>
+          <li>Consultoria de 1 hora por empresa</li>
           <li>Comercial, financeiro e jurídico alinhados</li>
-          <li>Ideal para estruturar a área de licitações</li>
+          <li>Economia de {{ $pl['equipe5']['economia'] }} em relação a cinco inscrições individuais</li>
+          <li>3, 4 ou mais de 5 participantes: fale com um consultor</li>
         </ul>
         <a class="btn btn-ghost" href="#inscricao" data-plano="equipe5">Inscrever minha equipe</a>
       </article>
     </div>
-    <p class="pay-note">{{ $c['pagamento']['nota'] }}</p>
+    <p class="pay-note">{{ $pg['nota'] }}</p>
   </div>
 </section>
 
@@ -374,14 +361,14 @@
     </div>
     <div class="fit">
       <div class="yes rv"><h3>É para você</h3><ul>
-        <li>sua empresa já vende produto ou serviço e está formalizada;</li>
+        <li>você vende produto ou serviço: empresa, MEI ou quem ainda vai abrir o CNPJ;</li>
         <li>você nunca vendeu para órgão público, ou tentou e travou no caminho;</li>
+        <li>você já vende para o governo e quer vender mais, com método;</li>
         <li>você quer reduzir a dependência do mercado privado;</li>
         <li>você quer abrir uma carteira nova de clientes sem contratar vendedor.</li>
       </ul></div>
       <div class="no rv"><h3>Não é para você</h3><ul>
-        <li>se procura um curso jurídico teórico sobre a Lei de Licitações;</li>
-        <li>se a sua empresa ainda não está formalizada.</li>
+        <li>se procura um curso jurídico teórico sobre a Lei de Licitações.</li>
       </ul></div>
     </div>
   </div>
@@ -395,8 +382,13 @@
       <details><summary>Preciso ter experiência com licitação?</summary><p>Não. A imersão foi construída justamente para quem nunca participou.</p></details>
       <details><summary>Minha empresa é muito pequena. Vale a pena?</summary><p>Micro e pequenas empresas têm tratamento diferenciado nas contratações públicas. É o perfil principal da imersão.</p></details>
       <details><summary>O Governo compra o que eu vendo?</summary><p>Provavelmente sim: a Administração compra praticamente tudo. Na consultoria individual você analisa exatamente isso com um especialista, olhando o seu produto e o seu mercado.</p></details>
-      <details><summary>Como funciona a consultoria de 1 hora?</summary><p>Depois da imersão, você escolhe um dos especialistas e agenda uma hora individual em até 30 dias. O foco é a sua empresa: o que você vende, quem compra, o que falta na documentação e por onde começar.</p></details>
-      <details><summary>Quais são os dias da imersão?</summary><p>{{ $c['evento']['faq_dias'] }}, dois dias completos na sede da Unyflex, no centro de Curitiba. A quinta termina com coquetel e networking.</p></details>
+      <details><summary>Como funciona a consultoria de 1 hora?</summary><p>Você escolhe um dos especialistas e agenda {{ $im['consultoria']['duracao'] }}, {{ $im['consultoria']['formato'] }}, {{ $im['consultoria']['prazo'] }}. O foco é a sua empresa: o que você vende, quem compra, o que falta na documentação e por onde começar.</p></details>
+      <details><summary>Quais são os dias da imersão?</summary><p>{{ $ev['faq_dias'] }}, das {{ $ev['horario_completo'] }}, na sede da Unyflex: {{ $ev['endereco_texto'] }}. A quinta termina com coquetel e networking.</p></details>
+      <details><summary>Tem estacionamento?</summary><p>{{ $ev['estacionamento'] }}</p></details>
+      <details><summary>E se eu faltar um dia?</summary><p>As aulas são gravadas: quem faltar a um dos dias recebe a gravação. {{ $im['regras']['ausencia'] }}</p></details>
+      <details><summary>Posso transferir minha vaga?</summary><p>Sim. {{ $im['regras']['transferencia'] }}</p></details>
+      <details><summary>Qual a política de cancelamento?</summary><p>{{ $im['regras']['cancelamento'] }}</p></details>
+      <details><summary>Vou com mais de 5 pessoas?</summary><p>Fale com um consultor: o valor é proporcional ao número de participantes, com Pix e parcelamento nas mesmas condições.</p></details>
       <details><summary>O certificado é reconhecido?</summary><p>Sim. Certificado de extensão universitária emitido pela Faculdade Unypública, instituição credenciada pelo MEC.</p></details>
       <details><summary>Posso pagar pelo CNPJ da empresa?</summary><p>Sim, com nota fiscal emitida para a empresa.</p></details>
     </div>
@@ -407,10 +399,10 @@
 <section class="final dark">
   <div class="final-bg" aria-hidden="true"></div>
   <div class="wrap rv">
-    <span class="eyebrow">{{ $c['evento']['datas'] }} · {{ $c['evento']['cidade'] }} · vagas limitadas</span>
+    <span class="eyebrow">{{ $ev['datas'] }} · {{ $ev['cidade'] }} · vagas limitadas</span>
     <h2 style="margin-top:16px">Dois dias agora podem abrir um canal de vendas que a sua empresa vai usar <span class="serif">pelos próximos dez anos.</span></h2>
     <p class="lead">Imersão completa, consultoria individual de 1 hora e um coquetel para fechar com quem decide.</p>
-    <div class="cta-row"><a class="btn btn-gold" href="#inscricao">Fazer minha pré-inscrição <span class="arrow">→</span></a><span class="cta-note">{{ $c['pagamento']['parcelado'] }} ou {{ $c['pagamento']['pix'] }} no Pix</span></div>
+    <div class="cta-row"><a class="btn btn-gold" href="#inscricao">Fazer minha pré-inscrição <span class="arrow">→</span></a><span class="cta-note">{{ $pg['parcelado'] }} ou {{ $pg['pix'] }} no Pix</span></div>
   </div>
 </section>
 
@@ -419,13 +411,13 @@
 <footer>
   <div class="wrap">
     <span>© Unyflex · Faculdade Unypública. Imersão Seja Fornecedor para o Poder Público.</span>
-    <span>Curitiba, PR</span>
+    <span>{{ $ev['endereco'] }}</span>
   </div>
 </footer>
 
 <!-- STICKY MOBILE -->
 <div class="sticky" id="sticky">
-  <div><b>{{ $c['evento']['datas'] }}</b>{{ $c['pagamento']['parcelado'] }} · vagas limitadas</div>
+  <div><b>{{ $ev['datas'] }}</b>{{ $pg['parcelado'] }} · vagas limitadas</div>
   <a class="btn btn-gold" href="#inscricao">Quero minha vaga</a>
 </div>
 @endsection

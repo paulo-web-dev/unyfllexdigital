@@ -46,6 +46,15 @@
         @endif
     @endif
 
+    @if (! empty($propostasMetricas))
+        {{-- ===================== Propostas (008) ===================== --}}
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h5 mb-0"><i data-lucide="file-signature" style="width:18px;height:18px"></i> Propostas · Imersão Seja Fornecedor</h2>
+            <a href="{{ route('forn.propostas.index') }}" class="small">Ver propostas ›</a>
+        </div>
+        @include('fornecedores._partials.propostas-metricas', ['m' => $propostasMetricas, 'compacto' => true])
+    @endif
+
     @if ($crm)
         {{-- ===================== CRM ===================== --}}
         <div class="row g-3 mb-3">
