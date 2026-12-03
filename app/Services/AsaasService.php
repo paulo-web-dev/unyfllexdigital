@@ -19,6 +19,18 @@ class AsaasService
 
     // ── HTTP base ──────────────────────────────────────────────────────────
 
+    /**
+     * Só os códigos e descrições de errors[] da resposta do Asaas, para o log de erro.
+     * Nunca o corpo inteiro (pode trazer dados do cliente).
+     */
+    private static function errosDaResposta($response): array
+    {
+        return array_map(
+            fn ($e) => ['code' => $e['code'] ?? null, 'description' => $e['description'] ?? null],
+            array_slice((array) $response->json('errors'), 0, 5)
+        );
+    }
+
     private function http()
     {
         return Http::withHeaders([
@@ -65,9 +77,8 @@ class AsaasService
 
         if ($response->failed()) {
             Log::error('[Asaas] Falha ao criar customer', [
-                'email'  => $dto->email,
                 'status' => $response->status(),
-                'body'   => $response->body(),
+                'errors' => self::errosDaResposta($response),
             ]);
             throw new \RuntimeException('Falha ao registrar cliente no gateway.');
         }
@@ -104,9 +115,9 @@ class AsaasService
         if ($response->failed()) {
             Log::error('[Asaas] Falha PIX', [
                 'status' => $response->status(),
-                'body'   => $response->body(),
+                'errors' => self::errosDaResposta($response),
             ]);
-            throw new \RuntimeException('Falha ao gerar PIX: ' . ($response->json('errors.0.description') ?? $response->body()));
+            throw new \RuntimeException('Falha ao gerar PIX: ' . ($response->json('errors.0.description') ?? 'HTTP ' . $response->status()));
         }
 
         $payment = $response->json();
@@ -130,7 +141,6 @@ class AsaasService
             'payment_id' => $paymentId,
             'status'     => $response->status(),
             'keys'       => array_keys($response->json() ?? []),
-            'body_raw'   => substr($response->body(), 0, 300),
         ]);
 
         if ($response->successful()) {
@@ -145,7 +155,7 @@ class AsaasService
         Log::warning('[Asaas] getPixQrCode falhou', [
             'payment_id' => $paymentId,
             'status'     => $response->status(),
-            'body'       => $response->body(),
+            'errors'     => self::errosDaResposta($response),
         ]);
 
         return [];
@@ -176,9 +186,9 @@ class AsaasService
         if ($response->failed()) {
             Log::error('[Asaas] Falha Boleto', [
                 'status' => $response->status(),
-                'body'   => $response->body(),
+                'errors' => self::errosDaResposta($response),
             ]);
-            throw new \RuntimeException('Falha ao gerar boleto: ' . ($response->json('errors.0.description') ?? $response->body()));
+            throw new \RuntimeException('Falha ao gerar boleto: ' . ($response->json('errors.0.description') ?? 'HTTP ' . $response->status()));
         }
 
         $payment = $response->json();
@@ -237,7 +247,6 @@ class AsaasService
             'payment_id' => $paymentId,
             'status'     => $response->status(),
             'keys'       => array_keys($response->json() ?? []),
-            'body_raw'   => substr($response->body(), 0, 300),
         ]);
 
         if ($response->successful()) {
@@ -249,7 +258,6 @@ class AsaasService
 
         Log::info('[Asaas] getBoletoIdentField fallback', [
             'status'   => $response2->status(),
-            'body_raw' => substr($response2->body(), 0, 300),
         ]);
 
         return $response2->successful() ? $response2->json() : [];

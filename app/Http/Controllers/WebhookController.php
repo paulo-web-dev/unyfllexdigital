@@ -13,10 +13,12 @@ class WebhookController extends Controller
     // ── POST /webhooks/asaas ────────────────────────────────────────────
     public function asaas(Request $request)
     {
-        // Valida token de segurança do header (configurar no painel Asaas)
-        $token = config('asaas.webhook_token');
-        if ($token && $request->header('asaas-access-token') !== $token) {
-            Log::warning('[Webhook] Token inválido', ['ip' => $request->ip()]);
+        // Valida o token do header (o mesmo cadastrado no webhook do painel do Asaas). Falha fechado:
+        // sem token configurado, nenhuma chamada é aceita. Comparação em tempo constante.
+        $token    = (string) config('asaas.webhook_token');
+        $recebido = (string) $request->header('asaas-access-token', '');
+        if ($token === '' || $recebido === '' || ! hash_equals($token, $recebido)) {
+            Log::warning('[Webhook] Token inválido ou não configurado', ['ip' => $request->ip(), 'configurado' => $token !== '']);
             return response()->json(['error' => 'Unauthorized'], 401);
         }
 

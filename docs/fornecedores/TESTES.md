@@ -22,6 +22,7 @@ php tests/fornecedores/rodar.php --suite=fase3        # atas com IA (PNCP, n8n e
 php tests/fornecedores/rodar.php --suite=fase3b       # filtros/limites das atas, lead de perdedor, buscas recorrentes
 php tests/fornecedores/rodar.php --suite=lp           # LP "Seja Fornecedor": pré-inscrição → CRM, lead sem empresa em todas as telas
 php tests/fornecedores/rodar.php --suite=propostas    # Gerador de Propostas (008) + LP com os fatos oficiais; Gotenberg simulado
+php tests/fornecedores/rodar.php --suite=webhook      # regressão do webhook das minisséries: token (falha fechado, hash_equals) e fluxo antigo
 php tests/fornecedores/rodar.php --suite=n8n          # só a simulação dos workflows
 ```
 
@@ -51,7 +52,7 @@ Validação feita em 27/11/2026: com o bug da rota reintroduzido de propósito, 
 | Opção | Valores | Padrão |
 |---|---|---|
 | `--banco` | `ambos`, `sqlite`, `isolado` | `ambos` |
-| `--suite` | `todas`, `fase1`, `fase2`, `fase3`, `fase3b`, `lp`, `propostas`, `n8n` | `todas` |
+| `--suite` | `todas`, `fase1`, `fase2`, `fase3`, `fase3b`, `lp`, `propostas`, `webhook`, `n8n` | `todas` |
 | `--etapas` | etapas da Fase 2, na ordem: `enriquecimento,leads,rotas,agenda,dashboard`. Há também `visual`, que só monta um cenário para inspeção | todas |
 | `--mysql-bin` | pasta do `mysqld` (nesta máquina: `C:\Users\paulo\mysql-8.4\mysql-8.4.13.1-winx64\bin`) | `$FORN_TESTE_MYSQL_BIN`, depois `C:\xampp\mysql\bin`, depois o PATH |
 
