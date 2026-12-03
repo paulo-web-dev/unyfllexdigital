@@ -365,6 +365,105 @@ class AsaasService
     }
 
     // ══════════════════════════════════════════════════════════════════════
+    // GENÉRICOS — usados pelos pagamentos das propostas (Fornecedores · 009)
+    // Lançam RuntimeException com a mensagem do Asaas. Nunca logam corpo de resposta nem a chave.
+    // ══════════════════════════════════════════════════════════════════════
+
+    /** Cliente pelo CPF/CNPJ (o mais antigo não removido). Falha da API lança: nunca cria duplicado por engano. */
+    public function buscarClientePorCpfCnpj(string $cpfCnpj): ?array
+    {
+        $r = $this->http()->get("{$this->baseUrl}/v3/customers", ['cpfCnpj' => $cpfCnpj, 'limit' => 10]);
+        $this->exigirSucesso($r, 'consultar cliente');
+        foreach ((array) $r->json('data') as $c) {
+            if (empty($c['deleted'])) {
+                return $c;
+            }
+        }
+
+        return null;
+    }
+
+    /** Cliente pelo id; null se não existir ou estiver removido. */
+    public function cliente(string $id): ?array
+    {
+        $r = $this->http()->get("{$this->baseUrl}/v3/customers/".rawurlencode($id));
+        if ($r->status() === 404) {
+            return null;
+        }
+        $this->exigirSucesso($r, 'consultar cliente');
+
+        return empty($r->json('deleted')) ? $r->json() : null;
+    }
+
+    public function criarCliente(array $dados): array
+    {
+        $r = $this->http()->post("{$this->baseUrl}/v3/customers", $dados);
+        $this->exigirSucesso($r, 'criar cliente');
+        Log::info('[Asaas] Cliente criado', ['id' => $r->json('id')]);
+
+        return $r->json();
+    }
+
+    /** POST /v3/payments (Pix, boleto ou cartão sem dados do cartão: o pagador digita na invoiceUrl). */
+    public function criarCobranca(array $dados): array
+    {
+        $r = $this->http()->post("{$this->baseUrl}/v3/payments", $dados);
+        $this->exigirSucesso($r, 'criar cobrança');
+        Log::info('[Asaas] Cobrança criada', ['id' => $r->json('id'), 'billingType' => $dados['billingType'] ?? null, 'installment' => $r->json('installment')]);
+
+        return $r->json();
+    }
+
+    public function cobranca(string $id): array
+    {
+        $r = $this->http()->get("{$this->baseUrl}/v3/payments/".rawurlencode($id));
+        $this->exigirSucesso($r, 'consultar cobrança');
+
+        return $r->json();
+    }
+
+    /** Parcelas de um parcelamento (GET /v3/installments/{id}/payments). */
+    public function pagamentosDoParcelamento(string $installmentId): array
+    {
+        $r = $this->http()->get("{$this->baseUrl}/v3/installments/".rawurlencode($installmentId).'/payments', ['limit' => 100]);
+        $this->exigirSucesso($r, 'consultar parcelamento');
+
+        return (array) $r->json('data');
+    }
+
+    /** DELETE /v3/payments/{id}. Devolve true se o Asaas confirmou a remoção. */
+    public function removerCobranca(string $id): bool
+    {
+        $r = $this->http()->delete("{$this->baseUrl}/v3/payments/".rawurlencode($id));
+        Log::info('[Asaas] Cobrança removida', ['id' => $id, 'ok' => $r->successful()]);
+        $this->exigirSucesso($r, 'remover cobrança');
+
+        return (bool) $r->json('deleted', true);
+    }
+
+    /** DELETE /v3/installments/{id}: remove o parcelamento inteiro (cartão 2x a 10x pendente). */
+    public function removerParcelamento(string $id): bool
+    {
+        $r = $this->http()->delete("{$this->baseUrl}/v3/installments/".rawurlencode($id));
+        Log::info('[Asaas] Parcelamento removido', ['id' => $id, 'ok' => $r->successful()]);
+        $this->exigirSucesso($r, 'remover parcelamento');
+
+        return (bool) $r->json('deleted', true);
+    }
+
+    /** Lança com a descrição do Asaas (sem o corpo inteiro). */
+    private function exigirSucesso($r, string $acao): void
+    {
+        if ($r->successful()) {
+            return;
+        }
+        $msg = (string) ($r->json('errors.0.description') ?? '');
+        Log::warning("[Asaas] Falha ao {$acao}", ['status' => $r->status(), 'code' => $r->json('errors.0.code')]);
+
+        throw new \RuntimeException("Asaas: falha ao {$acao} (HTTP {$r->status()})".($msg !== '' ? ": {$msg}" : '.'));
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
     // CANCELAR
     // ══════════════════════════════════════════════════════════════════════
 

@@ -81,6 +81,8 @@ class LeadController extends Controller
             'vendedores' => $usuario->vePorTodos() ? $this->vendedores() : collect(),
             'propostasInstaladas' => $propInst = Instalacao::propostas(),
             'propostas' => $propInst ? $lead->propostasRecentes()->with('consultor:id,nome')->limit(20)->get() : collect(),
+            // Pagamento pelo Asaas (009): cobranças da proposta em destaque
+            'pagamentosInstalados' => Instalacao::pagamentos(),
         ]);
     }
 

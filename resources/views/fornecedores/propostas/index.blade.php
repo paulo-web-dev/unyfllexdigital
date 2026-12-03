@@ -58,6 +58,9 @@
         </form>
 
         @include('fornecedores._partials.propostas-metricas', ['m' => $m])
+        @if (! empty($pagamentosMetricas))
+            @include('fornecedores._partials.pagamentos-metricas', ['pm' => $pagamentosMetricas])
+        @endif
 
         <div class="fx-card fx-card--flush">
             <div class="fx-card__head"><h2><i data-lucide="files" style="width:17px;height:17px"></i> Propostas</h2><small>{{ F::numero($propostas->total()) }} no filtro</small></div>

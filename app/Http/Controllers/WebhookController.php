@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Events\PagamentoAprovado;
 use App\Models\Enrollment;
 use App\Models\Student;
+use App\Services\Fornecedores\PagamentoPropostaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -28,6 +29,15 @@ class WebhookController extends Controller
 
         Log::info('[Webhook] Evento recebido', ['event' => $evento, 'payment_id' => $payment['id'] ?? null]);
 
+        // Cobrança de proposta do módulo Fornecedores (009): tratada só lá e SEMPRE 200 depois de gravar o
+        // evento (falha fica registrada; 15 falhas seguidas pausariam a fila do Asaas, inclusive das minisséries).
+        if (is_array($payment) && $this->ehDasPropostas($payload)) {
+            $r = $this->propostas()->processarEvento($payload);
+            Log::info('[Webhook] Evento de proposta', ['event' => $evento, 'situacao' => $r['situacao']]);
+
+            return response()->json(['received' => true]);
+        }
+
         match($evento) {
             'PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED' => $this->confirmarPagamento($payment),
             'PAYMENT_OVERDUE'                       => $this->marcarVencido($payment),
@@ -36,6 +46,30 @@ class WebhookController extends Controller
         };
 
         return response()->json(['received' => true]);
+    }
+
+    /** Nunca derruba o fluxo das minisséries: qualquer falha aqui = "não é de proposta". */
+    private function ehDasPropostas(array $payload): bool
+    {
+        try {
+            return (bool) $this->propostas()?->ehDasPropostas($payload);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return false;
+        }
+    }
+
+    /** Serviço das propostas; null se não puder ser montado (o fluxo das minisséries nunca depende dele). */
+    private function propostas(): ?PagamentoPropostaService
+    {
+        try {
+            return app(PagamentoPropostaService::class);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
     }
 
     // ──────────────────────────────────────────────────────────────────────

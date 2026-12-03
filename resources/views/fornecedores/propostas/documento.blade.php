@@ -36,7 +36,7 @@
 <body class="modo-{{ $modo }}">
 
 @if ($modo === 'web')
-<div class="web-bar"><b>UNYFLEX</b><span class="num">Proposta {{ $num }}</span><span class="sp"></span><a href="{{ $baixarUrl }}" @if (! empty($baixarImprimir)) target="_blank" rel="noopener" @endif>Baixar PDF</a></div>
+<div class="web-bar"><b>UNYFLEX</b><span class="num">Proposta {{ $num }}</span><span class="sp"></span>@if (! empty($pagarUrl))<a href="{{ $pagarUrl }}" class="pagar">Pagar agora</a>@endif<a href="{{ $baixarUrl }}" @if (! empty($pagarUrl)) class="alt" @endif @if (! empty($baixarImprimir)) target="_blank" rel="noopener" @endif>Baixar PDF</a></div>
 @endif
 
 <!-- 1 · CAPA -->
@@ -214,6 +214,9 @@
         <div class="payc"><small>Boleto ou depósito</small><b>{{ $brl($v['final']) }}</b><span>nota fiscal emitida no CNPJ da empresa</span></div>
       </div>
     </div>
+    @if ($modo === 'web' && ! empty($pagarUrl))
+    <a class="pagar-cta" href="{{ $pagarUrl }}"><span><b>Pagar agora</b>Pix com {{ $pix ? PS::pct($v['pix_percentual']).' de desconto' : 'à vista' }}, cartão em até {{ $v['parcelas'] }}x sem juros ou boleto</span><i>›</i></a>
+    @endif
     @if ($s['observacao'] || ! empty($s['participantes_nomes']))
     <div class="obs">
       @if ($s['observacao'])<b>Condição especial</b>{{ $s['observacao'] }}@endif

@@ -61,6 +61,9 @@ class PropostaController extends Controller
             'usuario' => $u,
             'm' => $metricas,
             'propostas' => $q->paginate(30)->withQueryString(),
+            // Pagamentos pelo Asaas (009): só admin
+            'pagamentosMetricas' => $u->isAdmin() && Instalacao::pagamentos()
+                ? app(\App\Services\Fornecedores\PagamentoPropostaService::class)->metricas(isset($f['vendedor']) ? (int) $f['vendedor'] : null) : null,
             'vendedores' => $u->vePorTodos() ? Usuario::where('ativo', true)->whereIn('papel', [Usuario::PAPEL_VENDEDOR, Usuario::PAPEL_GESTOR, Usuario::PAPEL_ADMIN])->orderBy('nome')->get(['id', 'nome', 'papel']) : collect(),
         ]);
     }
@@ -219,6 +222,10 @@ class PropostaController extends Controller
             'mensagemWhatsapp' => $proposta->token ? $this->propostas->mensagemWhatsapp($proposta) : null,
             'formas' => (array) config('imersao_sejafornecedor.comercial.formas_pagamento'),
             'motivosPerda' => (array) app(\App\Services\Fornecedores\ConfigService::class)->get('motivos_perda'),
+            // Pagamento pelo Asaas (009)
+            'pagamentosInstalados' => $pgInst = Instalacao::pagamentos(),
+            'cobrancas' => $pgInst ? \App\Models\Fornecedores\Pagamento::where('proposta_id', $proposta->id)->orderByDesc('id')->get() : collect(),
+            'bloqueioPagamento' => $pgInst ? app(\App\Services\Fornecedores\PagamentoPropostaService::class)->bloqueio($proposta) : null,
         ]);
     }
 

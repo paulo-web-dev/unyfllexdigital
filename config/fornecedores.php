@@ -142,6 +142,25 @@ return [
         'max_bytes' => 3 * 1024 * 1024,
     ],
 
+    // Pagamento das propostas pelo Asaas (009). Usa a MESMA chave/URL de config/asaas.php e o MESMO
+    // webhook (POST /webhooks/asaas). Página pública /proposta/{token}/pagar: cobrança criada sob demanda.
+    'pagamentos' => [
+        // false (padrão): clientes CRIADOS por nós no Asaas ganham notificationDisabled=true (a comunicação é
+        // do vendedor e da secretaria). Cliente que já existia no Asaas (ex.: compra de minissérie) não é alterado.
+        'notificar_cliente' => (bool) env('FORNECEDORES_ASAAS_NOTIFICAR_CLIENTE', false),
+        // Boleto vence em hoje + N dias úteis (pula fins de semana e os feriados abaixo), nunca depois do limite.
+        'boleto_dias_uteis' => (int) env('FORNECEDORES_ASAAS_BOLETO_DIAS_UTEIS', 3),
+        // Pix e cartão vencem amanhã (o Asaas exige dueDate). Limite de todo vencimento: a "última data de
+        // venda" das Configurações › Propostas (padrão 19/01/2027).
+        'pix_cartao_dias' => 1,
+        // Feriados nacionais fixos (dd/mm), pulados na contagem de dias úteis.
+        'feriados' => ['01/01', '21/04', '01/05', '07/09', '12/10', '02/11', '15/11', '20/11', '25/12'],
+        'parcelas_max' => 10,
+        // POST /proposta/{token}/pagar (limiter "proposta-pagar"): por IP/minuto e por token/hora.
+        'limite_ip_minuto' => (int) env('FORNECEDORES_PAGAR_LIMITE_IP', 10),
+        'limite_token_hora' => (int) env('FORNECEDORES_PAGAR_LIMITE_TOKEN', 20),
+    ],
+
     'papeis' => [
         'admin' => 'Administrador',
         'gestor' => 'Gestor',

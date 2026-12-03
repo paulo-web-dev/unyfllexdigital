@@ -181,6 +181,9 @@ function forn_teste_schema(int $fase): void
         if ($fase >= 6) { // 6 = Propostas
             $arquivos[] = '008_propostas.sql';
         }
+        if ($fase >= 7) { // 7 = Pagamentos pelo Asaas
+            $arquivos[] = '009_pagamentos.sql';
+        }
         foreach ($arquivos as $a) {
             DB::unprepared(file_get_contents($root.'/database/fornecedores/'.$a));
         }

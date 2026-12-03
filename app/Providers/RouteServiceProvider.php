@@ -53,6 +53,16 @@ class RouteServiceProvider extends ServiceProvider
         });
 
         // POST da pré-inscrição da LP "Seja Fornecedor": 5 envios por minuto por IP.
+        // POST /proposta/{token}/pagar (Fornecedores · 009): cada POST pode criar cobrança no Asaas.
+        RateLimiter::for('proposta-pagar', function (Request $request) {
+            $token = (string) $request->route('token');
+
+            return [
+                Limit::perMinute((int) config('fornecedores.pagamentos.limite_ip_minuto', 10))->by('proposta-pagar:ip:'.$request->ip()),
+                Limit::perHour((int) config('fornecedores.pagamentos.limite_token_hora', 20))->by('proposta-pagar:token:'.hash('sha256', $token)),
+            ];
+        });
+
         RateLimiter::for('lp-sejafornecedor', function (Request $request) {
             return Limit::perMinute((int) config('lp_sejafornecedor.limite_por_minuto', 5))
                 ->by('lp-sejafornecedor:'.$request->ip())

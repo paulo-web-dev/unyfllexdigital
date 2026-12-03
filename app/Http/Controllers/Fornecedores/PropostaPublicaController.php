@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Fornecedores;
 use App\Http\Controllers\Controller;
 use App\Models\Fornecedores\Proposta;
 use App\Services\Fornecedores\Instalacao;
+use App\Services\Fornecedores\PagamentoPropostaService;
 use App\Services\Fornecedores\PropostaPdfService;
 use App\Services\Fornecedores\PropostaService;
 use Illuminate\Http\Request;
@@ -36,6 +37,8 @@ class PropostaPublicaController extends Controller
         return $this->semIndice(response($this->pdf->html($p, 'web', [
             'baixarUrl' => $imprimir ? route('proposta.publica.imprimir', $token) : route('proposta.publica.pdf', $token),
             'baixarImprimir' => $imprimir,
+            // "Pagar agora" (009): só quando os pagamentos estão instalados e a proposta aceita pagamento
+            'pagarUrl' => Instalacao::pagamentos() && ! app(PagamentoPropostaService::class)->bloqueio($p) ? route('proposta.publica.pagar', $token) : null,
         ])));
     }
 

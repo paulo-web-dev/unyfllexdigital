@@ -216,4 +216,30 @@ function forn_schema_sqlite(int $fase): void
     $s->create('forn_proposta_sequencias', function (Blueprint $t) {
         $t->unsignedSmallInteger('ano')->primary(); $t->unsignedInteger('ultimo')->default(0); $t->timestamp('updated_at')->nullable();
     });
+    if ($fase < 7) {
+        return;
+    }
+
+    // ---- Pagamentos pelo Asaas (009)
+    $s->table('forn_leads', function (Blueprint $t) {
+        $t->string('asaas_customer_id', 40)->nullable();
+    });
+    $s->table('forn_empresas', function (Blueprint $t) {
+        $t->string('asaas_customer_id', 40)->nullable();
+    });
+    $s->create('forn_pagamentos', function (Blueprint $t) {
+        $t->id(); $t->unsignedBigInteger('proposta_id'); $t->unsignedBigInteger('lead_id'); $t->string('forma', 10); $t->unsignedTinyInteger('parcelas')->default(1);
+        $t->unsignedInteger('valor_centavos'); $t->string('asaas_customer_id', 40)->nullable(); $t->string('asaas_payment_id', 40)->nullable()->unique();
+        $t->string('asaas_installment_id', 40)->nullable(); $t->string('invoice_url')->nullable(); $t->string('external_reference', 60)->unique();
+        $t->string('status_asaas', 40)->nullable(); $t->string('status', 20)->default('pendente'); $t->date('vencimento')->nullable();
+        $t->timestamp('pago_em')->nullable(); $t->unsignedInteger('valor_pago_centavos')->nullable(); $t->timestamp('cancelado_em')->nullable();
+        $t->unsignedBigInteger('cancelado_por')->nullable(); $t->string('motivo_cancelamento', 300)->nullable();
+        $t->string('pagador_nome', 150); $t->string('pagador_cpf_cnpj', 14); $t->string('pagador_email', 150)->nullable(); $t->string('pagador_telefone', 20)->nullable();
+        $t->string('alerta', 40)->nullable(); $t->timestamp('alerta_em')->nullable(); $t->timestamp('alerta_resolvido_em')->nullable();
+        $t->unsignedBigInteger('alerta_resolvido_por')->nullable(); $t->string('erro', 500)->nullable(); $t->timestamps();
+    });
+    $s->create('forn_asaas_eventos', function (Blueprint $t) {
+        $t->id(); $t->string('event_id', 60)->unique(); $t->string('tipo', 60); $t->string('payment_id', 40)->nullable(); $t->unsignedBigInteger('pagamento_id')->nullable();
+        $t->json('payload')->nullable(); $t->string('resultado', 300)->nullable(); $t->timestamp('processado_em')->nullable(); $t->timestamp('created_at')->nullable();
+    });
 }

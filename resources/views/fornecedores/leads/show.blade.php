@@ -273,6 +273,13 @@
                                 @endif
                             </div>
                         </div>
+                        @if ($pagamentosInstalados && $destaque->token)
+                            @php($cobrancasDestaque = \App\Models\Fornecedores\Pagamento::where('proposta_id', $destaque->id)->orderByDesc('id')->get())
+                            @php($bloqueioDestaque = app(\App\Services\Fornecedores\PagamentoPropostaService::class)->bloqueio($destaque))
+                            @if ($cobrancasDestaque->isNotEmpty() || ! $bloqueioDestaque)
+                                @include('fornecedores._partials.proposta-pagamentos', ['p' => $destaque, 'cobrancas' => $cobrancasDestaque, 'bloqueioPagamento' => $bloqueioDestaque, 'compacto' => true])
+                            @endif
+                        @endif
                         @if ($propostas->count() > 1)
                             <div class="small fw-semibold mt-3 mb-1">Histórico</div>
                             <ul class="list-unstyled small mb-0">
@@ -361,3 +368,9 @@
         </div>
     </div>
 @endsection
+
+@if ($pagamentosInstalados && $propostas->isNotEmpty())
+@push('scripts')
+<script src="{{ asset('js/fornecedores/propostas.js') }}?v={{ @filemtime(public_path('js/fornecedores/propostas.js')) }}"></script>
+@endpush
+@endif

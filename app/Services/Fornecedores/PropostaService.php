@@ -478,8 +478,9 @@ class PropostaService
     /**
      * Inscrição confirmada. $valorPago null = valor final (ou o do Pix, se a forma for pix).
      * Lead → matriculado; inscrições e valor vendidos = soma das propostas pagas do lead.
+     * $autor null = confirmação do sistema (pagamento pelo Asaas, 009); $origem entra no texto da atividade.
      */
-    public function pagar(Proposta $p, Usuario $autor, ?string $forma = null, $valorPago = null): void
+    public function pagar(Proposta $p, ?Usuario $autor, ?string $forma = null, $valorPago = null, ?string $origem = null): void
     {
         $this->atualizarExpiracao($p);
         if (! in_array($p->status, ['pronta', 'enviada', 'visualizada', 'aceita', 'expirada'], true)) {
@@ -495,15 +496,16 @@ class PropostaService
             throw new InvalidArgumentException('Informe o valor pago.');
         }
 
-        DB::transaction(function () use ($p, $autor, $forma, $valor) {
+        DB::transaction(function () use ($p, $autor, $forma, $valor, $origem) {
             $p->forceFill(['status' => 'paga', 'paga_em' => now(), 'valor_pago' => PropostaPrecoService::reais($valor),
                 'forma_pagamento' => $forma ?: null, 'aceita_em' => $p->aceita_em ?? now(), 'enviada_em' => $p->enviada_em ?? now()])->save();
             $lead = $p->lead()->first();
             $this->atividade($p, $autor, "Inscrição confirmada: {$p->numero} · {$p->participantes} participante(s) · ".PropostaPrecoService::brl($valor)
-                .($forma ? ' · '.(config('imersao_sejafornecedor.comercial.formas_pagamento')[$forma] ?? $forma) : ''));
+                .($forma ? ' · '.(config('imersao_sejafornecedor.comercial.formas_pagamento')[$forma] ?? $forma) : '')
+                .($origem ? " · {$origem}" : ''));
             if ($lead->etapa !== 'matriculado') {
                 // lead perdido/opt-out (marcado depois da proposta): o pagamento prevalece, como mudança do sistema
-                $this->leads->mudarEtapa($lead, 'matriculado', in_array($lead->etapa, ['perdido', 'opt_out'], true) ? null : $autor);
+                $this->leads->mudarEtapa($lead, 'matriculado', ($autor === null || in_array($lead->etapa, ['perdido', 'opt_out'], true)) ? null : $autor);
             }
             $this->recalcularVendas($lead);
         });

@@ -98,6 +98,10 @@
                 </div>
             @endif
 
+            @if ($pagamentosInstalados && $p->token && ($cobrancas->isNotEmpty() || ! $bloqueioPagamento || $p->status === 'paga'))
+                @include('fornecedores._partials.proposta-pagamentos', ['compacto' => false])
+            @endif
+
             @if ($podeDesfecho || ! in_array($p->status, ['paga', 'cancelada', 'recusada'], true))
                 <div class="fx-card mb-3">
                     <div class="fx-card__head"><h2><i data-lucide="flag" style="width:17px;height:17px"></i> Desfecho</h2></div>

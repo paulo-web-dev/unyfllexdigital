@@ -192,9 +192,15 @@ $fornRotas->group(function () {
         Route::post('/propostas/{proposta}/cancelar', [$f.'PropostaController', 'cancelar'])->name('propostas.cancelar')->whereNumber('proposta');
         Route::get('/propostas/{proposta}/pdf', [$f.'PropostaController', 'pdf'])->name('propostas.pdf')->whereNumber('proposta');
         Route::get('/propostas/{proposta}/imprimir', [$f.'PropostaController', 'imprimir'])->name('propostas.imprimir')->whereNumber('proposta');
+        // Pagamento das propostas pelo Asaas (009)
+        Route::post('/propostas/{proposta}/pagamento/link', [$f.'PagamentoController', 'link'])->name('propostas.pagamento.link')->whereNumber('proposta');
+        Route::post('/propostas/{proposta}/pagamento/whatsapp', [$f.'PagamentoController', 'whatsapp'])->name('propostas.pagamento.whatsapp')->whereNumber('proposta');
+        Route::post('/pagamentos/{pagamento}/atualizar', [$f.'PagamentoController', 'atualizar'])->name('pagamentos.atualizar')->whereNumber('pagamento');
+        Route::post('/pagamentos/{pagamento}/resolver-alerta', [$f.'PagamentoController', 'resolverAlerta'])->name('pagamentos.resolver-alerta')->whereNumber('pagamento');
 
         // Coleta e operação — admin e gestor
         Route::middleware('forn.papel:admin,gestor')->group(function () use ($f) {
+            Route::post('/pagamentos/{pagamento}/cancelar', [$f.'PagamentoController', 'cancelar'])->name('pagamentos.cancelar')->whereNumber('pagamento');
             Route::get('/buscas', [$f.'BuscaController', 'index'])->name('buscas.index');
             Route::get('/buscas/nova', [$f.'BuscaController', 'create'])->name('buscas.create');
             Route::post('/buscas', [$f.'BuscaController', 'store'])->name('buscas.store');
@@ -335,7 +341,11 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('/proposta/{token}', [\App\Http\Controllers\Fornecedores\PropostaPublicaController::class, 'show'])->name('proposta.publica');
     Route::get('/proposta/{token}/pdf', [\App\Http\Controllers\Fornecedores\PropostaPublicaController::class, 'pdf'])->name('proposta.publica.pdf');
     Route::get('/proposta/{token}/imprimir', [\App\Http\Controllers\Fornecedores\PropostaPublicaController::class, 'imprimir'])->name('proposta.publica.imprimir');
+    Route::get('/proposta/{token}/pagar', [\App\Http\Controllers\Fornecedores\PropostaPagamentoPublicoController::class, 'show'])->name('proposta.publica.pagar');
 });
+// Pagamento (009): POST cria a cobrança no Asaas. Limiter "proposta-pagar" (RouteServiceProvider): por IP e por token.
+Route::post('/proposta/{token}/pagar', [\App\Http\Controllers\Fornecedores\PropostaPagamentoPublicoController::class, 'pagar'])
+    ->name('proposta.publica.pagar.enviar')->middleware('throttle:proposta-pagar');
 
 // ── Auth ──────────────────────────────────────────────────────────────────
 Route::middleware('guest')->group(function () {

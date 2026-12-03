@@ -342,3 +342,53 @@ Variável que **já existia no ambiente quando o container foi criado** tem prio
 - Para conferir sem expor o valor: `php artisan tinker --execute="echo strlen(config('asaas.webhook_token'));"` (0 = vazio).
 - **Falha fechado (03/12/2026):** o `WebhookController` compara o token com `hash_equals` e, se `config('asaas.webhook_token')` estiver vazio, **recusa todas as chamadas** (401), inclusive as das minisséries. Antes, token vazio = aceita qualquer chamada. Regressão: `php tests/fornecedores/rodar.php --suite=webhook`.
 - **Logs do Asaas sem dados do cliente:** o `AsaasService` não grava mais o corpo das respostas (`body_raw` nem `body`). Os logs de erro levam só o status HTTP e o `code`/`description` de `errors[]`. O e-mail do cliente saiu do log de falha ao criar cliente, e as exceções não usam mais o corpo como mensagem.
+
+## 17. Pagamento das propostas pelo Asaas (03/12/2026)
+
+Depois de gerar a proposta, o vendedor manda ao cliente o link `/proposta/{token}/pagar`. O cliente escolhe a forma, paga na fatura do Asaas, e o webhook confirma o pagamento e atualiza a proposta e o CRM sozinho. SQL: `database/fornecedores/009_pagamentos.sql` (depois do 008). Conferência: `Instalacao::diagnosticoPagamentos()` (mostra o ambiente do Asaas, sandbox ou produção, sem expor a chave).
+
+**Por que não um link único do Asaas.** Uma cobrança tem um só `billingType`, e o `discount` do Asaas vale para a cobrança inteira (por prazo de vencimento), não só para o Pix. Por isso a página é nossa e cada cobrança é criada **sob demanda**, na forma escolhida.
+
+| Forma | Valor (do **snapshot**, em centavos) | No Asaas |
+|---|---|---|
+| Pix à vista | `valores.pix` (já segue a regra de acúmulo das Configurações) | `PIX`, vence amanhã |
+| Cartão 1x a 10x sem juros | `valores.final` | `CREDIT_CARD`; 1x = `value`; 2x a 10x = `installmentCount` + `totalValue` (nunca `installmentValue` junto). O Asaas põe a diferença do arredondamento na última parcela. O cartão é digitado **na fatura do Asaas** (`invoiceUrl`): nenhum dado de cartão passa pela Unyflex |
+| Boleto à vista | `valores.final` | `BOLETO`, vence em hoje + 3 dias úteis (`FORNECEDORES_ASAAS_BOLETO_DIAS_UTEIS`), pulando fins de semana e os feriados fixos de `config/fornecedores.php` |
+
+- **Limite de vencimento:** nunca depois da "última data de venda" (Configurações › Propostas, padrão 19/01/2027). Depois dela, nenhuma cobrança é criada.
+- **Depósito** continua no "Marcar como paga" manual.
+- **Status que aceitam pagamento:** pronta, enviada, visualizada, aceita e **expirada**. Rascunho, aguardando aprovação e cancelada dão página neutra (404); paga e recusada mostram aviso e não criam cobrança. Snapshot zerado ou divergente das colunas da proposta → erro, nada é cobrado. Nada que venha do navegador define valor.
+- **Pagador:** nome ou razão social, CPF ou CNPJ (dígitos verificadores conferidos), e-mail e telefone. Vem pré-preenchido com a empresa do lead (ou com o último pagador usado na proposta) e pode ser trocado.
+- **Cliente no Asaas:** usa o `asaas_customer_id` guardado no lead ou na empresa (se ainda existir e for do mesmo documento); senão procura por `cpfCnpj` (o Asaas permite duplicados); só então cria. O id fica no lead e, quando o documento é o CNPJ da empresa do lead, na empresa também. Cliente **criado por nós** recebe `notificationDisabled = !FORNECEDORES_ASAAS_NOTIFICAR_CLIENTE` (padrão: notificações desligadas). Cliente que já existia (ex.: comprou minissérie com o mesmo CPF) **não é alterado**.
+- **`externalReference`:** `PROP-FORN-2026-0007-P12` (número da proposta + `-P` + id local; só letras, números e hífen).
+- **Idempotência:** mesma forma, parcelas, valor e pagador, com cobrança pendente e não vencida → reaproveita. Outra escolha → cria outra e deixa a anterior pendente. A linha da proposta fica travada (`FOR UPDATE`) durante a criação, então dois cliques não criam duas cobranças.
+- **Limite:** `POST /proposta/{token}/pagar` tem o limiter `proposta-pagar`, com 10 por minuto por IP e 20 por hora por proposta.
+
+**Webhook (o mesmo `POST /webhooks/asaas`).** Depois da checagem do token, se o `payment.id` ou o `payment.installment` estiver em `forn_pagamentos`, ou se o `externalReference` começar com `PROP-FORN-`, o evento vai para `PagamentoPropostaService::processarEvento()`. Senão, segue **exatamente** o fluxo das minisséries. O caminho das propostas grava o evento em `forn_asaas_eventos` (`event_id` UNIQUE: evento repetido é ignorado) e responde **sempre 200**. Uma falha fica no evento (`processado_em` vazio) e em `forn_execucoes` (tipo `pagamento`), e aparece no dashboard do admin. Nunca devolve erro ao Asaas: 15 falhas seguidas pausariam a fila, **inclusive a das minisséries**.
+
+| Evento | Efeito |
+|---|---|
+| `PAYMENT_CONFIRMED` / `PAYMENT_RECEIVED` | Cobrança paga. Proposta paga (`PropostaService::pagar`, origem "via Asaas"): lead matriculado, inscrições e valor vendido recalculados. `valor_pago` = valor efetivamente pago (no parcelado, a soma das parcelas do `installment`). Atividade "Pagamento confirmado: Pix R$ X / Cartão 10x / Boleto". As outras cobranças pendentes da proposta são removidas no Asaas (o parcelamento inteiro, no cartão parcelado). No parcelado, só a **1ª** confirmação marca a proposta; as seguintes não duplicam |
+| `PAYMENT_OVERDUE` | Cobrança vencida + alerta ao vendedor (dashboard). A proposta não muda |
+| `PAYMENT_REFUNDED`, `PAYMENT_PARTIALLY_REFUNDED`, `PAYMENT_REFUND_IN_PROGRESS` | Alerta de estorno ao admin. **Não** desfaz a venda |
+| `PAYMENT_CHARGEBACK_REQUESTED`, `_DISPUTE`, `PAYMENT_AWAITING_CHARGEBACK_REVERSAL` | Alerta de chargeback ao admin. **Não** desfaz a venda |
+| `PAYMENT_DELETED` | De cobrança que nós cancelamos: esperado, sem alerta. De outra: cancelada + alerta "removida no Asaas" |
+| Pagamento com a proposta já paga, cancelada ou recusada | Cobrança paga + alerta "duplicidade"/"fora do fluxo" ao admin, que decide (estorno ou nova inscrição) |
+
+**Painel.** A ficha da proposta e o bloco "Propostas" da ficha do lead têm:
+- "Copiar link de pagamento" (marca a proposta como enviada se estava pronta);
+- "Enviar pagamento pelo WhatsApp", com a mesma regra de liberação do WhatsApp e contando como contato;
+- a lista de cobranças (forma, parcelas, valor, status no Asaas, fatura e datas), com os botões "Atualizar status" (consulta o Asaas e aplica a mesma regra do webhook) e "Cancelar cobrança" (gestor e admin).
+
+As permissões são as da proposta. O admin vê, na tela Propostas, o recebido por forma, o tempo médio entre o envio e o pagamento e as cobranças pendentes e vencidas. O "vendido" já usa o `valor_pago`, que, com o Asaas, é o valor recebido.
+
+**Eventos a ligar no webhook do painel do Asaas:**
+- os da cobrança: `PAYMENT_CONFIRMED`, `PAYMENT_RECEIVED`, `PAYMENT_OVERDUE`, `PAYMENT_DELETED`, `PAYMENT_RESTORED`;
+- os de estorno: `PAYMENT_REFUNDED`, `PAYMENT_PARTIALLY_REFUNDED`, `PAYMENT_REFUND_IN_PROGRESS`;
+- os de chargeback: `PAYMENT_CHARGEBACK_REQUESTED`, `PAYMENT_CHARGEBACK_DISPUTE`, `PAYMENT_AWAITING_CHARGEBACK_REVERSAL`.
+
+**Segurança:**
+- usa a mesma chave e URL de `config/asaas.php` e o mesmo `AsaasService`, sem segundo cliente HTTP;
+- os métodos novos nunca logam o corpo da resposta nem a chave;
+- o payload gravado passa por `semCartao()`, que remove número e token do cartão;
+- testes: `php tests/fornecedores/rodar.php --suite=pagamentos`, com o Asaas simulado.

@@ -269,6 +269,57 @@ class Instalacao
         ];
     }
 
+    // Pagamentos (009): cobrança das propostas pelo Asaas.
+    public const PAGAMENTOS = ['forn_pagamentos', 'forn_asaas_eventos'];
+
+    public const PAGAMENTOS_COLUNAS = [
+        'forn_leads' => ['asaas_customer_id'],
+        'forn_empresas' => ['asaas_customer_id'],
+    ];
+
+    /** Página /pagar, cobranças no painel e o desvio no webhook só existem depois do 009 (e do 008). */
+    public static function pagamentos(): bool
+    {
+        if (! array_key_exists('__pagamentos', self::$cache)) {
+            self::$cache['__pagamentos'] = self::propostas() && self::todas(self::PAGAMENTOS) && empty(self::colunasFaltandoPagamentos());
+        }
+
+        return self::$cache['__pagamentos'];
+    }
+
+    public static function colunasFaltandoPagamentos(): array
+    {
+        $faltando = [];
+        foreach (self::PAGAMENTOS_COLUNAS as $tabela => $colunas) {
+            try {
+                $existentes = array_map('strtolower', Schema::getColumnListing($tabela));
+            } catch (Throwable) {
+                $existentes = [];
+            }
+            foreach (array_diff($colunas, $existentes) as $c) {
+                $faltando[] = "{$tabela}.{$c}";
+            }
+        }
+
+        return $faltando;
+    }
+
+    /** Conferência pós-SQL (para rodar no tinker depois do 009). Não mostra a chave do Asaas. */
+    public static function diagnosticoPagamentos(): array
+    {
+        $chave = (string) config('asaas.api_key');
+
+        return [
+            'ok' => self::pagamentos(),
+            'propostas' => self::propostas(),
+            'tabelas_faltando' => array_values(array_filter(self::PAGAMENTOS, fn ($t) => ! self::tem($t))),
+            'colunas_faltando' => self::colunasFaltandoPagamentos(),
+            'asaas_ambiente' => str_starts_with($chave, '$aact_prod_') ? 'producao' : (str_starts_with($chave, '$aact_hmlg_') ? 'sandbox' : ($chave === '' ? 'sem chave' : 'desconhecido')),
+            'asaas_base_url' => (string) config('asaas.base_url'),
+            'webhook_token_configurado' => (string) config('asaas.webhook_token') !== '',
+        ];
+    }
+
     /** Limpa o cache por request (testes e comandos longos). */
     public static function limpar(): void
     {
