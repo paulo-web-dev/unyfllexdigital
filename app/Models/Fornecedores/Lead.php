@@ -2,12 +2,15 @@
 
 namespace App\Models\Fornecedores;
 
+use App\Services\Fornecedores\Instalacao;
 use App\Services\Fornecedores\Provedores\Normalizador;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Collection;
 
 /**
  * Lead = contato trabalhável pelo comercial. Uma empresa, um lead (UNIQUE empresa_id).
@@ -98,6 +101,72 @@ class Lead extends Model
         return $this->propostas()->orderByDesc('created_at')->orderByDesc('id');
     }
 
+    /** Contatos (pessoas) do lead (010). Sem orderBy padrão; para listar use contatosOrdenados(). */
+    public function contatos(): HasMany
+    {
+        return $this->hasMany(LeadContato::class, 'lead_id');
+    }
+
+    /** Principal primeiro, depois na ordem de cadastro. */
+    public function contatosOrdenados(): HasMany
+    {
+        return $this->contatos()->orderByDesc('principal')->orderBy('id');
+    }
+
+    public function contatoPrincipal(): HasOne
+    {
+        return $this->hasOne(LeadContato::class, 'lead_id')->where('principal', true);
+    }
+
+    /**
+     * Contatos do lead, principal primeiro (vazio sem o 010). Usa a relação já carregada quando houver
+     * (with('contatosOrdenados') nas listas, para não consultar por lead).
+     */
+    public function listaContatos(): Collection
+    {
+        if (! Instalacao::contatos() || ! $this->exists) {
+            return collect();
+        }
+        if ($this->relationLoaded('contatos') && ! $this->relationLoaded('contatosOrdenados')) {
+            return $this->getRelation('contatos')->sortBy([['principal', 'desc'], ['id', 'asc']])->values();
+        }
+
+        return $this->contatosOrdenados; // carrega uma vez e guarda na instância
+    }
+
+    /** Contato principal (sem o 010: null). */
+    public function principal(): ?LeadContato
+    {
+        if (! Instalacao::contatos()) {
+            return null;
+        }
+        if ($this->relationLoaded('contatoPrincipal') && ! $this->relationLoaded('contatosOrdenados')) {
+            return $this->getRelation('contatoPrincipal');
+        }
+
+        return $this->listaContatos()->firstWhere('principal', true);
+    }
+
+    /** O contato (pessoa) dono de um número, se houver. */
+    public function contatoDoTelefone(?string $tel): ?LeadContato
+    {
+        $tel = preg_replace('/\D/', '', (string) $tel);
+
+        return $tel === '' ? null : $this->listaContatos()->first(fn (LeadContato $c) => $c->telefone === $tel);
+    }
+
+    /** Esquece os contatos carregados (depois de criar/editar/remover). */
+    public function esquecerContatos(): static
+    {
+        return $this->unsetRelation('contatos')->unsetRelation('contatosOrdenados')->unsetRelation('contatoPrincipal');
+    }
+
+    /** Telefones válidos da empresa (Receita/enriquecimento). */
+    public function telefonesDaEmpresa(): array
+    {
+        return $this->empresa_id && $this->empresa ? $this->empresa->telefonesValidos() : [];
+    }
+
     public function inscricoesLpRecentes(): HasMany
     {
         return $this->inscricoesLp()->orderByDesc('created_at')->orderByDesc('id');
@@ -156,13 +225,21 @@ class Lead extends Model
     }
 
     /**
-     * Telefones utilizáveis, na ordem de preferência: primeiro o WhatsApp informado na LP
-     * (contato principal), depois os telefones válidos da empresa. Sem duplicar.
+     * Telefones utilizáveis, na ordem de preferência, sem duplicar:
+     *   com o 010: contato principal → demais contatos com telefone válido → telefones válidos da empresa;
+     *   sem o 010: WhatsApp informado na LP → telefones válidos da empresa.
+     * Mesma regra em SQL: ConsultaService::condicaoTelefoneValido().
      */
     public function telefonesDeContato(): array
     {
         $lista = [];
-        if ($t = $this->contatoWhatsappValido()) {
+        if (Instalacao::contatos()) {
+            foreach ($this->listaContatos() as $c) {
+                if (($t = $c->telefoneValido()) && ! in_array($t, $lista, true)) {
+                    $lista[] = $t;
+                }
+            }
+        } elseif ($t = $this->contatoWhatsappValido()) {
             $lista[] = $t;
         }
         if ($this->empresa_id && $this->empresa) {
@@ -184,6 +261,10 @@ class Lead extends Model
     /** Rótulo da origem de um número (para a tela de registro de contato). */
     public function origemTelefone(string $tel): string
     {
+        if (Instalacao::contatos()) {
+            return ($c = $this->contatoDoTelefone($tel)) ? $c->rotulo() : 'Empresa';
+        }
+
         return $tel === $this->contato_whatsapp ? 'WhatsApp (LP)' : 'Empresa';
     }
 

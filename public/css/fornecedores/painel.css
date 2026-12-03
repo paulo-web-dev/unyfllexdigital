@@ -526,3 +526,34 @@ a:hover { color: var(--forn-ink-800); }
 .fx-ufs { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; }
 .fx-uf { display: grid; place-items: center; height: 34px; border-radius: 8px; border: 1px solid var(--forn-border); font-size: 12.5px; font-weight: 700; cursor: pointer; background: #fff; }
 .btn-check:checked + .fx-uf { background: var(--forn-ink-800); color: var(--forn-gold-300); border-color: var(--forn-ink-800); }
+
+/* ---------------------------------------------------------------- Contatos do lead (010) */
+.fx-pessoas { list-style: none; margin: 0; padding: 0; }
+.fx-pessoa { padding: 10px 0; border-bottom: 1px dashed var(--forn-border); }
+.fx-pessoa:last-child { border-bottom: 0; }
+.fx-pessoa__linha { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; }
+.fx-pessoa__nome { font-weight: 700; color: var(--forn-ink-900); }
+.fx-pessoa__cargo { color: var(--forn-muted); }
+.fx-pessoa__tel { font-weight: 700; color: var(--forn-ink-900); text-decoration: none; white-space: nowrap; }
+.fx-pessoa__tel:hover { color: var(--forn-gold-700); }
+.fx-pessoa__obs { font-size: 12px; color: var(--forn-muted); margin-top: 2px; }
+.fx-pessoa__acoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.fx-pessoa__acoes form { display: inline; margin: 0; }
+.fx-pessoa__acoes .btn { padding: 2px 8px; font-size: 12px; }
+.fx-pessoa__acoes .btn svg { width: 14px; height: 14px; }
+.fx-selo-principal { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--forn-gold-700); border: 1px solid var(--forn-gold-300); border-radius: 999px; padding: 0 7px; }
+.fx-ico-whats { color: #1FA855; width: 15px; height: 15px; vertical-align: -2px; }
+.fx-copiado { color: var(--forn-gold-700) !important; }
+.fx-pessoa-form { background: #FBFAF6; border: 1px solid var(--forn-border); border-radius: 10px; padding: 10px; margin-top: 8px; }
+.fx-subtitulo { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--forn-muted); margin: 14px 0 4px; }
+
+/* Minha rota: uma pessoa por cartão, botões grandes (celular 390 px) */
+.fx-rota-pessoa { border: 1px solid var(--forn-border); border-radius: 12px; padding: 10px 12px; background: #fff; }
+.fx-rota-pessoa__id { font-size: 16px; font-weight: 700; color: var(--forn-ink-900); line-height: 1.25; word-break: break-word; }
+.fx-rota-pessoa__id small { font-weight: 600; color: var(--forn-muted); font-size: 14px; }
+.fx-rota-pessoa__tel { color: var(--forn-muted); font-size: 14px; margin: 2px 0 8px; }
+.fx-rota-pessoa__botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fx-rota-pessoa__botoes > * { min-width: 0; }
+.fx-rota-pessoa__botoes .btn, .fx-rota-pessoa__botoes form, .fx-rota-pessoa__botoes form .btn { width: 100%; }
+.fx-rota-pessoa__botoes .btn { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 15px; }
+.fx-rota-pessoa__botoes .btn--so { grid-column: 1 / -1; }

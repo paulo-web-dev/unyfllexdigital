@@ -80,6 +80,16 @@
     contar();
     atualizar();
 
+    // ---------------------------------------------------------------- A/C: contato do lead ou "Outro…"
+    var acSel = $('contato_id');
+    if (acSel) {
+      acSel.addEventListener('change', function () {
+        var txt = $('contato_ac');
+        txt.hidden = acSel.value !== '';
+        if (!txt.hidden) { txt.focus(); } else { txt.value = ''; }
+      });
+    }
+
     // ---------------------------------------------------------------- busca de lead
     var q = $('lead-q');
     if (q) {
@@ -91,7 +101,20 @@
         $('lead-info').textContent = [it.cnpj, it.cidade, it.etapa].filter(Boolean).join(' · ');
         $('lead-escolhido').hidden = false;
         $('lead-busca').hidden = true;
-        if (it.contato && !$('contato_ac').value) { $('contato_ac').value = it.contato; }
+        var ac = $('contato_id');
+        if (ac && it.contatos) {
+          // 010: A/C = contatos do lead escolhido (principal selecionado) + "Outro…"
+          ac.innerHTML = '';
+          it.contatos.forEach(function (c) {
+            var o = document.createElement('option'); o.value = c.id; o.textContent = c.rotulo + (c.principal ? ' (principal)' : '');
+            if (c.principal) { o.selected = true; }
+            ac.appendChild(o);
+          });
+          var outro = document.createElement('option'); outro.value = ''; outro.textContent = 'Outro… (digitar)';
+          if (!it.contatos.length) { outro.selected = true; }
+          ac.appendChild(outro);
+          ac.dispatchEvent(new Event('change'));
+        } else if (it.contato && !$('contato_ac').value) { $('contato_ac').value = it.contato; }
         lista.innerHTML = '';
       };
       q.addEventListener('input', function () {

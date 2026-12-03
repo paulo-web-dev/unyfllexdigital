@@ -52,8 +52,18 @@
                         @endunless
                         <div class="row g-3 mt-1">
                             <div class="col-md-7">
-                                <label class="form-label" for="contato_ac">A/C (contato)</label>
-                                <input id="contato_ac" name="contato_ac" class="form-control" maxlength="150" value="{{ old('contato_ac', $p->contato_ac) }}">
+                                @if ($contatosInstalados)
+                                    @php $acSel = (string) old('contato_id', $p->contato_id ?? ''); @endphp
+                                    <label class="form-label" for="contato_id">A/C (contato)</label>
+                                    <select id="contato_id" name="contato_id" class="form-select" data-fx-ac>
+                                        @foreach ($contatosLead as $ct)<option value="{{ $ct->id }}" @selected($acSel === (string) $ct->id)>{{ $ct->rotulo() }}{{ $ct->principal ? ' (principal)' : '' }}</option>@endforeach
+                                        <option value="" @selected($acSel === '')>Outro… (digitar)</option>
+                                    </select>
+                                    <input id="contato_ac" name="contato_ac" class="form-control mt-2" maxlength="150" placeholder="Nome de quem recebe a proposta" value="{{ old('contato_ac', $acSel === '' ? $p->contato_ac : '') }}" @if ($acSel !== '') hidden @endif>
+                                @else
+                                    <label class="form-label" for="contato_ac">A/C (contato)</label>
+                                    <input id="contato_ac" name="contato_ac" class="form-control" maxlength="150" value="{{ old('contato_ac', $p->contato_ac) }}">
+                                @endif
                             </div>
                             @if ($usuario->vePorTodos())
                                 <div class="col-md-5">

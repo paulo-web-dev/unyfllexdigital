@@ -76,13 +76,7 @@
                         @if ($lead->podeWhatsapp() && $telefones)
                             <form method="POST" action="{{ route('forn.propostas.whatsapp', $p) }}" target="_blank" class="d-flex gap-2 flex-wrap align-items-center">
                                 @csrf
-                                @if (count($telefones) > 1)
-                                    <select name="telefone" class="form-select form-select-sm" style="width:auto" aria-label="Telefone">
-                                        @foreach ($telefones as $t)<option value="{{ $t }}">{{ F::telefone($t) }}</option>@endforeach
-                                    </select>
-                                @else
-                                    <input type="hidden" name="telefone" value="{{ $telefones[0] }}">
-                                @endif
+                                @include('fornecedores._partials.whatsapp-destino', ['lead' => $lead, 'preferido' => $p->contato_id ?? null])
                                 <button class="btn btn-whats"><i data-lucide="message-circle"></i> Enviar pelo WhatsApp</button>
                                 <span class="small fx-muted">registra o contato e marca como enviada</span>
                             </form>

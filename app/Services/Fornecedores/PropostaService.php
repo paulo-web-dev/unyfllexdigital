@@ -3,6 +3,7 @@
 namespace App\Services\Fornecedores;
 
 use App\Models\Fornecedores\Lead;
+use App\Models\Fornecedores\LeadContato;
 use App\Models\Fornecedores\LeadAtividade;
 use App\Models\Fornecedores\Proposta;
 use App\Models\Fornecedores\PropostaVisualizacao;
@@ -81,7 +82,8 @@ class PropostaService
      * $gerar = false → fica (ou volta) como rascunho, sem número.
      * $gerar = true  → emite: número, token, snapshot; pronta ou aguardando_aprovacao.
      *
-     * $dados: lead_id, consultor_id, contato_ac, participantes, participantes_nomes (array|texto),
+     * $dados: lead_id, consultor_id, contato_ac, contato_id (010: contato do lead; o A/C vira o nome dele),
+     *         participantes, participantes_nomes (array|texto),
      *         desconto_tipo (percentual|valor), desconto, validade (Y-m-d), observacao.
      */
     public function salvar(array $dados, Usuario $autor, bool $gerar, ?Proposta $proposta = null): Proposta
@@ -116,12 +118,21 @@ class PropostaService
         if (count($nomes) > $participantes) {
             throw new InvalidArgumentException('Há mais nomes do que participantes.');
         }
+        // A/C escolhido entre os contatos do lead (010). "Outro…" = texto livre, sem contato_id.
+        $contatoAc = null;
+        if (Instalacao::contatos() && ! empty($dados['contato_id'])) {
+            $contatoAc = LeadContato::where('lead_id', $lead->id)->find((int) $dados['contato_id']);
+            if (! $contatoAc) {
+                throw new InvalidArgumentException('O contato escolhido não é deste lead.');
+            }
+            $dados['contato_ac'] = $contatoAc->nome;
+        }
 
         if ($gerar && ! $proposta?->numero) {
             $this->garantirSequencia();
         }
 
-        return DB::transaction(function () use ($proposta, $lead, $consultor, $autor, $calc, $validade, $nomes, $dados, $gerar, $regras) {
+        return DB::transaction(function () use ($proposta, $lead, $consultor, $autor, $calc, $validade, $nomes, $dados, $gerar, $regras, $contatoAc) {
             $p = $proposta ?? new Proposta(['criado_por' => $autor->id]);
             $p->fill([
                 'lead_id' => $lead->id,
@@ -139,6 +150,9 @@ class PropostaService
                 'validade' => $validade,
                 'observacao' => mb_substr(trim((string) ($dados['observacao'] ?? '')), 0, 300) ?: null,
             ]);
+            if (Instalacao::contatos()) {
+                $p->forceFill(['contato_id' => $contatoAc?->id]);
+            }
 
             if (! $gerar) {
                 $p->status = 'rascunho';
@@ -267,7 +281,7 @@ class PropostaService
                 'razao_social' => $empresa?->razao_social,
                 'cnpj' => $empresa?->cnpj,
                 'cidade' => $lead->cidade_exibida,
-                'contato' => $lead->contato_nome,
+                'contato' => $lead->principal()?->nome ?? $lead->contato_nome,
             ],
             'consultor' => [
                 'id' => $consultor->id,
@@ -389,23 +403,27 @@ class PropostaService
     public function whatsapp(Proposta $p, Usuario $autor, ?string $telefone = null): string
     {
         $lead = $p->lead;
-        $telefones = $lead->telefonesDeContato();
-        $tel = $telefone ? preg_replace('/\D/', '', $telefone) : ($telefones[0] ?? null);
-        if (! $tel || ! in_array($tel, $telefones, true)) {
+        // $telefone: número, ou "c:{id}" (contato, 010) / "e:{tel}" (empresa). Vazio: o contato do A/C, senão o principal.
+        [$contato, $tel] = app(LeadContatoService::class)->resolver($lead, $telefone ?: ($p->contato_id ? 'c:'.$p->contato_id : null));
+        if (! $tel && ! $telefone) {
+            [$contato, $tel] = app(LeadContatoService::class)->resolver($lead, null); // A/C sem telefone: o principal
+        }
+        if (! $tel) {
             throw new InvalidArgumentException('O lead não tem telefone válido para WhatsApp.');
         }
-        DB::transaction(function () use ($p, $autor, $lead, $tel) {
-            $this->atividades->registrarWhatsapp($lead, $autor, $tel); // valida podeWhatsapp() e conta como contato
+        DB::transaction(function () use ($p, $autor, $lead, $tel, $contato) {
+            $this->atividades->registrarWhatsapp($lead, $autor, $tel, $contato); // valida podeWhatsapp() e conta como contato
             $this->marcarEnviada($p, $autor, 'WhatsApp');
         });
 
-        return 'https://wa.me/55'.$tel.'?text='.rawurlencode($this->mensagemWhatsapp($p));
+        return 'https://wa.me/55'.$tel.'?text='.rawurlencode($this->mensagemWhatsapp($p, $contato?->nome));
     }
 
-    public function mensagemWhatsapp(Proposta $p): string
+    /** $para: nome de quem recebe (contato escolhido); sem ele, o A/C da proposta. */
+    public function mensagemWhatsapp(Proposta $p, ?string $para = null): string
     {
         $s = (array) $p->snapshot;
-        $contato = $p->contato_ac ?: ($s['lead']['contato'] ?? null);
+        $contato = $para ?: ($p->contato_ac ?: ($s['lead']['contato'] ?? null));
         $primeiro = $contato ? (preg_split('/\s+/', trim($contato))[0] ?? '') : '';
 
         return 'Olá'.($primeiro ? ", {$primeiro}" : '').'! Segue a proposta da '.config('imersao_sejafornecedor.nome')

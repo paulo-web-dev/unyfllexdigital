@@ -4,6 +4,7 @@ namespace App\Services\Fornecedores;
 
 use App\Models\Fornecedores\Lead;
 use App\Models\Fornecedores\LeadAtividade;
+use App\Models\Fornecedores\LeadContato;
 use App\Models\Fornecedores\Usuario;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +17,8 @@ use InvalidArgumentException;
  *   retornar       → exige data/hora; cria tarefa na agenda; contatado
  *   interessado    → interessado
  *   sem_interesse  → perdido ("Sem interesse")
- *   numero_invalido→ marca o telefone discado como inválido
+ *   numero_invalido→ marca o telefone discado como inválido (em todo o lead: contatos e empresa)
+ * Com o 010, a ligação e o WhatsApp gravam com quem foi (contato_id, telefone, contato_rotulo).
  *   nao_atendeu / caixa_postal → só registra a tentativa
  */
 class AtividadeService
@@ -24,10 +26,11 @@ class AtividadeService
     /** Resultados que indicam que alguém atendeu a ligação (marcam primeiro_atendimento_em). */
     public const ATENDIDOS = ['atendeu', 'retornar', 'interessado', 'sem_interesse'];
 
-    public function __construct(private LeadService $leads, private ScoreService $score) {}
+    public function __construct(private LeadService $leads, private ScoreService $score, private LeadContatoService $contatos) {}
 
     /**
      * @param  string|null  $retornoLocal  data/hora digitada (horário de Brasília), ex. "2026-11-28T14:30"
+     * @param  string|null  $telefone  número discado, ou a seleção da tela: "c:{id}" (contato) / "e:{tel}" (empresa)
      */
     public function registrarContato(Lead $lead, Usuario $autor, string $resultado, ?string $observacao = null, ?string $retornoLocal = null, ?string $telefone = null): LeadAtividade
     {
@@ -45,12 +48,14 @@ class AtividadeService
             throw new InvalidArgumentException('O retorno precisa ser agendado para o futuro.');
         }
 
-        return DB::transaction(function () use ($lead, $autor, $resultado, $observacao, $retorno, $telefone) {
+        [$contato, $tel] = $this->contatos->resolver($lead, $telefone, false);
+
+        return DB::transaction(function () use ($lead, $autor, $resultado, $observacao, $retorno, $contato, $tel) {
             $obs = $observacao !== null ? trim($observacao) : null;
             $ligacao = LeadAtividade::create([
                 'lead_id' => $lead->id, 'usuario_id' => $autor->id, 'tipo' => 'ligacao', 'resultado' => $resultado,
                 'descricao' => $obs ? mb_substr($obs, 0, 5000) : null, 'concluido_em' => now(),
-            ]);
+            ] + $this->com($contato, $tel));
 
             $lead->ultimo_contato_em = now();
             $lead->marcarLigacaoRegistrada(); // libera o WhatsApp já nesta requisição
@@ -63,7 +68,7 @@ class AtividadeService
                 'atendeu', 'retornar' => in_array($lead->etapa, ['novo', 'em_rota'], true) ? $this->leads->mudarEtapa($lead, 'contatado', $autor) : null,
                 'interessado' => in_array($lead->etapa, ['novo', 'em_rota', 'contatado'], true) ? $this->leads->mudarEtapa($lead, 'interessado', $autor) : null,
                 'sem_interesse' => ! in_array($lead->etapa, ['perdido', 'matriculado'], true) ? $this->leads->mudarEtapa($lead, 'perdido', $autor, 'Sem interesse') : null,
-                'numero_invalido' => $this->marcarTelefoneInvalido($lead, $telefone),
+                'numero_invalido' => $this->contatos->marcarTelefoneInvalido($lead, $tel),
                 default => null,
             };
 
@@ -103,7 +108,7 @@ class AtividadeService
      * WhatsApp só depois de uma ligação registrada, de qualquer resultado (opt-in da Meta), ou quando a
      * pessoa pediu contato pelo WhatsApp na pré-inscrição da LP. Registra a atividade.
      */
-    public function registrarWhatsapp(Lead $lead, Usuario $autor, string $telefone): LeadAtividade
+    public function registrarWhatsapp(Lead $lead, Usuario $autor, string $telefone, ?LeadContato $contato = null): LeadAtividade
     {
         if (! $lead->podeWhatsapp()) {
             throw new InvalidArgumentException($lead->etapa === 'opt_out'
@@ -115,10 +120,12 @@ class AtividadeService
         // "pré-inscrição LP sem contato" da geração de rotas).
         $lead->forceFill(['ultimo_contato_em' => now()])->save();
 
+        $contato ??= $lead->contatoDoTelefone($telefone);
+
         return LeadAtividade::create([
             'lead_id' => $lead->id, 'usuario_id' => $autor->id, 'tipo' => 'whatsapp', 'concluido_em' => now(),
-            'descricao' => 'Conversa aberta no WhatsApp ('.Formatador::telefone($telefone).')',
-        ]);
+            'descricao' => 'Conversa aberta no WhatsApp'.($contato ? ' com '.$contato->rotuloCurto() : '').' ('.Formatador::telefone($telefone).')',
+        ] + $this->com($contato, $telefone));
     }
 
     public function registrarNota(Lead $lead, Usuario $autor, string $texto): LeadAtividade
@@ -135,30 +142,17 @@ class AtividadeService
         $lead->forceFill(['proxima_acao_em' => $proxima])->save();
     }
 
-    /**
-     * Marca como inválido o número que o vendedor discou: o WhatsApp informado na LP, o telefone
-     * da empresa ou os dois (mesmo número nos dois lugares). Sem número informado, vale o principal
-     * de Lead::telefonesDeContato() (o que a tela oferece primeiro).
-     */
-    private function marcarTelefoneInvalido(Lead $lead, ?string $telefone): void
+    /** Colunas do 010 (com quem foi). Sem o 010, nada (as colunas não existem). */
+    private function com(?LeadContato $contato, ?string $telefone): array
     {
-        $t = preg_replace('/\D/', '', (string) $telefone) ?: $lead->telefonePrincipalDeContato();
-        if (! $t) {
-            return;
+        if (! Instalacao::contatos()) {
+            return [];
         }
-        if ($lead->contato_whatsapp && $t === $lead->contato_whatsapp && ! $lead->contato_whatsapp_invalido) {
-            $lead->forceFill(['contato_whatsapp_invalido' => true])->save();
-        }
-        $empresa = $lead->empresa_id ? $lead->empresa : null;
-        if ($empresa) {
-            if ($t === $empresa->telefone) {
-                $empresa->telefone_invalido = true;
-            }
-            if ($t === $empresa->telefone2) {
-                $empresa->telefone2_invalido = true;
-            }
-            $empresa->save();
-        }
-        $this->score->recalcular($lead);
+
+        return [
+            'contato_id' => $contato?->id,
+            'telefone' => $telefone ? mb_substr(preg_replace('/\D/', '', $telefone), 0, 11) : null,
+            'contato_rotulo' => $contato ? mb_substr($contato->rotuloCurto(), 0, 240) : ($telefone ? 'telefone da empresa' : null),
+        ];
     }
 }

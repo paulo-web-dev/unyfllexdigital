@@ -165,6 +165,11 @@ $fornRotas->group(function () {
         Route::post('/leads/{lead}/atividades', [$f.'LeadController', 'atividade'])->name('leads.atividades')->whereNumber('lead');
         Route::post('/leads/{lead}/whatsapp', [$f.'LeadController', 'whatsapp'])->name('leads.whatsapp')->whereNumber('lead');
         Route::put('/leads/{lead}/contato', [$f.'LeadController', 'contato'])->name('leads.contato')->whereNumber('lead');
+        // Vários contatos por lead (010)
+        Route::post('/leads/{lead}/contatos', [$f.'LeadContatoController', 'store'])->name('leads.contatos.store')->whereNumber('lead');
+        Route::put('/leads/{lead}/contatos/{contato}', [$f.'LeadContatoController', 'update'])->name('leads.contatos.update')->whereNumber(['lead', 'contato']);
+        Route::post('/leads/{lead}/contatos/{contato}/principal', [$f.'LeadContatoController', 'principal'])->name('leads.contatos.principal')->whereNumber(['lead', 'contato']);
+        Route::delete('/leads/{lead}/contatos/{contato}', [$f.'LeadContatoController', 'destroy'])->name('leads.contatos.destroy')->whereNumber(['lead', 'contato']);
         // LP (007): lead sem empresa recebe o CNPJ; conflito → mesclar (vendedor só para a própria carteira)
         Route::post('/leads/{lead}/vincular-cnpj', [$f.'LeadController', 'vincular'])->name('leads.vincular')->whereNumber('lead');
         Route::post('/leads/{lead}/mesclar/{destino}', [$f.'LeadController', 'mesclar'])->name('leads.mesclar')->whereNumber(['lead', 'destino']);

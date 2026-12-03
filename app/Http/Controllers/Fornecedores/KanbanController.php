@@ -26,7 +26,7 @@ class KanbanController extends Controller
         foreach (array_keys(Lead::ETAPAS) as $etapa) {
             $q = $consulta->filtroLeads($request->merge(['etapa' => $etapa]), $usuario);
             $totais[$etapa] = $q->clone()->count();
-            $colunas[$etapa] = $q->with(Instalacao::lp() ? ['empresa', 'responsavel:id,nome', 'etiquetas'] : ['empresa', 'responsavel:id,nome'])
+            $colunas[$etapa] = $q->with(array_merge(['empresa', 'responsavel:id,nome'], Instalacao::lp() ? ['etiquetas'] : [], Instalacao::contatos() ? ['contatosOrdenados'] : []))
                 ->orderByDesc('forn_leads.score')->orderByDesc('forn_leads.id')->limit(self::POR_COLUNA)->get();
         }
         $request->offsetUnset('etapa');

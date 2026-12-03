@@ -67,6 +67,47 @@
                         </div>
                     </div>
 
+                    @if (\App\Services\Fornecedores\Instalacao::contatos())
+                        @php
+                            $podeWhats = $lead->podeWhatsapp();
+                            $pessoasRota = $lead->listaContatos();
+                            $telEmpresaRota = array_values(array_diff($lead->telefonesDaEmpresa(), $pessoasRota->pluck('telefone')->filter()->all()));
+                        @endphp
+                        <div class="fx-rota-telefones" data-rota-contatos>
+                            @foreach ($pessoasRota as $pc)
+                                @php $telPc = $pc->telefoneValido(); @endphp
+                                <div class="fx-rota-pessoa">
+                                    <div class="fx-rota-pessoa__id">{{ $pc->nome }}@if ($pc->cargo) <small>· {{ $pc->cargo }}</small>@endif @if ($pc->principal)<span class="fx-selo-principal">principal</span>@endif</div>
+                                    <div class="fx-rota-pessoa__tel">
+                                        {!! $pc->telefone ? ($telPc ? e(F::telefone($pc->telefone)) : '<s>'.e(F::telefone($pc->telefone)).'</s> inválido') : '' !!}{{ $pc->telefone && $pc->email ? ' · ' : '' }}{{ $pc->email }}
+                                    </div>
+                                    <div class="fx-rota-pessoa__botoes">
+                                        @if ($telPc)
+                                            <a class="btn btn-ink {{ $pc->tem_whatsapp && $podeWhats ? '' : 'btn--so' }}" href="tel:+55{{ $telPc }}"><i data-lucide="phone-call"></i> Ligar</a>
+                                            @if ($pc->tem_whatsapp && $podeWhats)
+                                                <form method="POST" action="{{ route('forn.leads.whatsapp', $lead) }}" target="_blank">@csrf<input type="hidden" name="contato_id" value="{{ $pc->id }}"><button class="btn btn-whats"><i data-lucide="message-circle"></i> WhatsApp</button></form>
+                                            @endif
+                                        @elseif ($pc->email)
+                                            <a class="btn btn-ghost btn--so" href="mailto:{{ $pc->email }}"><i data-lucide="mail"></i> E-mail</a>
+                                        @endif
+                                    </div>
+                                </div>
+                            @endforeach
+                            @foreach ($telEmpresaRota as $t)
+                                <div class="fx-rota-pessoa">
+                                    <div class="fx-rota-pessoa__id">Telefone da empresa</div>
+                                    <div class="fx-rota-pessoa__tel">{{ F::telefone($t) }}</div>
+                                    <div class="fx-rota-pessoa__botoes">
+                                        <a class="btn btn-ink {{ $podeWhats ? '' : 'btn--so' }}" href="tel:+55{{ $t }}"><i data-lucide="phone-call"></i> Ligar</a>
+                                        @if ($podeWhats)
+                                            <form method="POST" action="{{ route('forn.leads.whatsapp', $lead) }}" target="_blank">@csrf<input type="hidden" name="telefone" value="{{ $t }}"><button class="btn btn-whats"><i data-lucide="message-circle"></i> WhatsApp</button></form>
+                                        @endif
+                                    </div>
+                                </div>
+                            @endforeach
+                            @if ($pessoasRota->isEmpty() && ! $telEmpresaRota)<p class="fx-muted mb-0">Sem telefone válido.</p>@endif
+                        </div>
+                    @else
                     <div class="fx-rota-telefones">
                         @foreach ($lead->telefonesDeContato() as $t)
                             <a class="fx-rota-ligar" href="tel:+55{{ $t }}"><i data-lucide="phone-call"></i><span>{{ F::telefone($t) }}@if ($lead->contato_whatsapp) <small class="fx-muted">{{ $lead->origemTelefone($t) }}</small>@endif</span></a>
@@ -75,6 +116,7 @@
                             @endif
                         @endforeach
                     </div>
+                    @endif
 
                     <dl class="fx-rota-info">
                         <div><dt>Último contato</dt><dd>{{ $ultimo ? F::quando($ultimo->created_at).' · '.$ultimo->resultadoLabel() : 'Primeiro contato' }}</dd></div>

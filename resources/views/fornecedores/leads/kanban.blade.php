@@ -78,6 +78,7 @@
                                             @include('fornecedores._partials.etiquetas', ['lead' => $l])
                                             {{ $l->cidade_exibida }}
                                         </div>
+                                        @if ($pc = $l->principal())<div class="fx-kcard__meta" data-contato-principal><i data-lucide="user" style="width:12px;height:12px"></i> {{ $pc->rotulo() }}</div>@endif
                                     </div>
                                 </div>
                                 <div class="fx-kcard__rodape">

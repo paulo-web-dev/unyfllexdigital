@@ -392,3 +392,22 @@ As permissões são as da proposta. O admin vê, na tela Propostas, o recebido p
 - os métodos novos nunca logam o corpo da resposta nem a chave;
 - o payload gravado passa por `semCartao()`, que remove número e token do cartão;
 - testes: `php tests/fornecedores/rodar.php --suite=pagamentos`, com o Asaas simulado.
+
+## 18. Vários contatos por lead (03/12/2026)
+
+Pedido do comercial. SQL: `database/fornecedores/010_contatos.sql` (depois do 009; idempotente). Conferência: `Instalacao::diagnosticoContatos()`. **Sem o 010 a ficha e o resto do CRM funcionam como antes** (`Instalacao::contatos()` desliga tudo).
+
+- **Tabela `forn_lead_contatos`** (vale para lead com e sem empresa): nome (obrigatório), cargo (texto livre com sugestões: Diretor, Sócio, Comercial, Licitações, Financeiro, RH, Contabilidade), telefone (só dígitos), `tem_whatsapp`, e-mail, observação, `principal`, `telefone_invalido`, `criado_por`. Exige telefone **ou** e-mail; telefone repetido no mesmo lead é recusado.
+- **Um só principal:** coluna gerada `principal_lead = IF(principal=1, lead_id, NULL)` com UNIQUE (o banco recusa o 2º). O 1º contato vira principal; remover o principal promove o mais antigo.
+- **Migração (no próprio SQL):** o contato da pré-inscrição da LP (`contato_nome/whatsapp/email`) vira o principal, com WhatsApp e a marca de inválido. Os telefones da Receita **não** viram contato: ficam no bloco "Telefones da empresa (Receita)".
+- **`contato_*` do lead ficam congelados** como registro da pré-inscrição: bloco "Pré-inscrição LP" (só leitura) na ficha e dedup da LP. A LP nova cria/completa um contato (`LeadContatoService::daPreInscricao`) e deduplica também pelos contatos.
+- **`Lead::telefonesDeContato()`:** principal → outros contatos com telefone válido → telefones válidos da empresa, sem repetir. A condição SQL de "tem telefone" (rota, filtro da lista, score) segue a mesma regra.
+- **Ficha:** uma linha por pessoa (`Nome · Cargo · telefone`, selo principal, ícone de WhatsApp) com Copiar, Ligar, WhatsApp, E-mail, Editar, Tornar principal e Remover; "+ Adicionar contato" e "Copiar todos". Vendedor edita os contatos dos próprios leads; gestor e admin, de todos.
+- **Ligação:** "Com quem falou?" (contato ou telefone da empresa; principal pré-selecionado). A atividade grava `contato_id`, `telefone` e `contato_rotulo` ("Ligação para Hellen (RH): não atendeu"). "Número inválido" marca aquele número em todo o lead (contatos e empresa), não o lead.
+- **WhatsApp por contato:** mesma regra de liberação (ligação antes, exceto LP; opt-out bloqueia), registra a atividade com o contato e conta como contato.
+- **Minha rota:** um cartão por pessoa (nome e cargo em destaque) com botões grandes de Ligar/WhatsApp; conferido em 390 px.
+- **Kanban e lista** mostram o principal (nome · cargo); a busca acha por nome, e-mail e telefone dos contatos.
+- **Propostas:** A/C é um seletor dos contatos (padrão: principal) com "Outro… (digitar)"; `forn_propostas.contato_id`. O WhatsApp da proposta e o do link de pagamento abrem para o contato escolhido (padrão: o do A/C).
+- **Mesclar:** os contatos vão para o lead que fica sem duplicar telefone (o que já existe só recebe campos vazios); fica um só principal; snapshot com `pessoas`. **Excluir:** contatos no snapshot e apagados.
+- **CSV:** colunas do principal (nome, cargo, telefone, e-mail) + "Outros contatos". MEI: só telefone e e-mail do principal (e os da empresa), sem nome, cargo e outros.
+- Testes: `php tests/fornecedores/rodar.php --suite=contatos`.

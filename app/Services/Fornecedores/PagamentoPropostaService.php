@@ -244,8 +244,8 @@ class PagamentoPropostaService
         return [
             'nome' => $ultimo->pagador_nome ?? ($empresa?->razao_social ?: ($lead?->empresa_nome_informada ?: ($lead?->contato_nome ?? ''))),
             'cpf_cnpj' => $ultimo->pagador_cpf_cnpj ?? ($empresa?->cnpj ?? ''),
-            'email' => $ultimo->pagador_email ?? ($lead?->contato_email ?: ($empresa?->email ?? '')),
-            'telefone' => $ultimo->pagador_telefone ?? ($lead?->contato_whatsapp ?: ($empresa?->telefone ?? '')),
+            'email' => $ultimo->pagador_email ?? (($lead?->principal()?->email ?: $lead?->contato_email) ?: ($empresa?->email ?? '')),
+            'telefone' => $ultimo->pagador_telefone ?? (($lead?->principal()?->telefoneValido() ?: $lead?->contato_whatsapp) ?: ($empresa?->telefone ?? '')),
         ];
     }
 
@@ -761,26 +761,30 @@ class PagamentoPropostaService
             throw new InvalidArgumentException($motivo);
         }
         $lead = $p->lead;
-        $telefones = $lead->telefonesDeContato();
-        $tel = $telefone ? preg_replace('/\D/', '', $telefone) : ($telefones[0] ?? null);
-        if (! $tel || ! in_array($tel, $telefones, true)) {
+        // $telefone: número, ou "c:{id}" (contato, 010) / "e:{tel}" (empresa). Vazio: o contato do A/C, senão o principal.
+        [$contato, $tel] = app(LeadContatoService::class)->resolver($lead, $telefone ?: ($p->contato_id ? 'c:'.$p->contato_id : null));
+        if (! $tel && ! $telefone) {
+            [$contato, $tel] = app(LeadContatoService::class)->resolver($lead, null); // A/C sem telefone: o principal
+        }
+        if (! $tel) {
             throw new InvalidArgumentException('O lead não tem telefone válido para WhatsApp.');
         }
-        DB::transaction(function () use ($p, $autor, $lead, $tel) {
-            $this->atividades->registrarWhatsapp($lead, $autor, $tel); // valida podeWhatsapp() e conta como contato
+        DB::transaction(function () use ($p, $autor, $lead, $tel, $contato) {
+            $this->atividades->registrarWhatsapp($lead, $autor, $tel, $contato); // valida podeWhatsapp() e conta como contato
             if ($p->status === 'pronta') {
                 $this->propostas->marcarEnviada($p, $autor, 'WhatsApp com link de pagamento');
             }
             $this->atividade($p, $autor, "Link de pagamento da proposta {$p->numero} enviado pelo WhatsApp");
         });
 
-        return 'https://wa.me/55'.$tel.'?text='.rawurlencode($this->mensagemWhatsapp($p));
+        return 'https://wa.me/55'.$tel.'?text='.rawurlencode($this->mensagemWhatsapp($p, $contato?->nome));
     }
 
-    public function mensagemWhatsapp(Proposta $p): string
+    /** $para: nome de quem recebe (contato escolhido); sem ele, o A/C da proposta. */
+    public function mensagemWhatsapp(Proposta $p, ?string $para = null): string
     {
         $s = (array) $p->snapshot;
-        $contato = $p->contato_ac ?: ($s['lead']['contato'] ?? null);
+        $contato = $para ?: ($p->contato_ac ?: ($s['lead']['contato'] ?? null));
         $primeiro = $contato ? (preg_split('/\s+/', trim($contato))[0] ?? '') : '';
 
         return 'Olá'.($primeiro ? ", {$primeiro}" : '').'! Segue o link para o pagamento da inscrição na '.config('imersao_sejafornecedor.nome')

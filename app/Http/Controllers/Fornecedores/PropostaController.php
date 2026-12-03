@@ -79,10 +79,16 @@ class PropostaController extends Controller
             abort(404);
         }
 
-        return $this->formulario($u, new Proposta([
+        $principal = $lead?->principal();
+        $nova = new Proposta([
             'participantes' => 1, 'validade' => $this->precos->validadePadrao(), 'consultor_id' => $u->id,
-            'contato_ac' => $lead?->contato_nome, 'lead_id' => $lead?->id,
-        ]), $lead);
+            'contato_ac' => $principal?->nome ?? $lead?->contato_nome, 'lead_id' => $lead?->id,
+        ]);
+        if ($principal) {
+            $nova->setAttribute('contato_id', $principal->id); // A/C padrão: o contato principal (010)
+        }
+
+        return $this->formulario($u, $nova, $lead);
     }
 
     public function edit(Proposta $proposta)
@@ -108,6 +114,8 @@ class PropostaController extends Controller
             'limite' => PropostaPrecoService::limitePercentual($u->papel, $regras),
             'consultores' => $u->vePorTodos() ? Usuario::where('ativo', true)->orderBy('nome')->get(['id', 'nome', 'papel']) : collect(),
             'hoje' => \App\Services\Fornecedores\Tempo::hoje(),
+            'contatosInstalados' => Instalacao::contatos(),
+            'contatosLead' => $lead ? $lead->listaContatos() : collect(),
         ]);
     }
 
@@ -120,9 +128,12 @@ class PropostaController extends Controller
             return response()->json(['itens' => []]);
         }
         $itens = $this->leadsQueCasam($t)->whereNotIn('forn_leads.etapa', ['opt_out'])
-            ->with('empresa')->limit(15)->get()
+            ->with(Instalacao::contatos() ? ['empresa', 'contatosOrdenados'] : ['empresa'])->limit(15)->get()
             ->map(fn (Lead $l) => [
-                'id' => $l->id, 'nome' => $l->nome_exibido, 'cidade' => $l->cidade_exibida, 'contato' => $l->contato_nome,
+                'id' => $l->id, 'nome' => $l->nome_exibido, 'cidade' => $l->cidade_exibida,
+                'contato' => $l->principal()?->nome ?? $l->contato_nome,
+                // 010: contatos do lead para o seletor do A/C (principal primeiro)
+                'contatos' => $l->listaContatos()->map(fn ($c) => ['id' => $c->id, 'nome' => $c->nome, 'rotulo' => $c->rotulo(), 'principal' => $c->principal])->values(),
                 'cnpj' => $l->empresa?->cnpjFormatado(), 'etapa' => $l->etapaLabel(), 'perdido' => $l->etapa === 'perdido',
             ]);
 
@@ -168,6 +179,7 @@ class PropostaController extends Controller
             'lead_id' => [$proposta ? 'nullable' : 'required', 'integer'],
             'consultor_id' => ['nullable', 'integer'],
             'contato_ac' => ['nullable', 'string', 'max:150'],
+            'contato_id' => ['nullable', 'integer'],
             'participantes' => ['required', 'integer', 'min:1', 'max:500'],
             'participantes_nomes' => ['nullable', 'string', 'max:20000'],
             'desconto_tipo' => ['required', Rule::in(['percentual', 'valor'])],

@@ -186,7 +186,8 @@
                                     <td>
                                         <a class="fx-row-link" href="{{ route('forn.leads.show', $l) }}">{{ $l->nome_exibido }}</a>
                                         @include('fornecedores._partials.etiquetas', ['lead' => $l])
-                                        <div class="small fx-muted fx-mono">{{ $l->empresa ? $l->empresa->cnpjFormatado() : ($l->contato_nome ?: '—') }}</div>
+                                        <div class="small fx-muted fx-mono">{{ $l->empresa ? $l->empresa->cnpjFormatado() : (\App\Services\Fornecedores\Instalacao::contatos() ? 'sem CNPJ' : ($l->contato_nome ?: '—')) }}</div>
+                                        @if ($pc = $l->principal())<div class="small" data-contato-principal><i data-lucide="user" style="width:12px;height:12px"></i> {{ $pc->rotulo() }}</div>@endif
                                     </td>
                                     <td>@include('fornecedores._partials.etapa', ['etapa' => $l->etapa])
                                         @if ($l->etapa === 'perdido' && $l->motivo_perda)<div class="small fx-muted">{{ $l->motivo_perda }}</div>@endif</td>

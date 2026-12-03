@@ -54,6 +54,9 @@ class LeadExclusaoService
             $itens = RotaItem::where('lead_id', $lead->id)->orderBy('id')->get();
             $etiquetas = $lp ? LeadEtiqueta::where('lead_id', $lead->id)->orderBy('etiqueta')->pluck('etiqueta')->all() : [];
             $inscricoes = $lp ? LpInscricao::where('lead_id', $lead->id)->orderBy('id')->pluck('id')->all() : [];
+            // 010: pessoas de contato (snapshot com o conteúdo; apagadas junto com o lead)
+            $pessoas = Instalacao::contatos() ? \App\Models\Fornecedores\LeadContato::where('lead_id', $lead->id)->orderByDesc('principal')->orderBy('id')->get()
+                ->map(fn ($c) => $c->only(['id', 'nome', 'cargo', 'telefone', 'tem_whatsapp', 'email', 'observacao', 'principal', 'telefone_invalido', 'criado_por']))->all() : [];
             $empresa = $lead->empresa;
             $apagarEmpresa = $empresa && $lp && $empresa->razao_social_provisoria
                 && ! Participacao::where('empresa_id', $empresa->id)->exists()
@@ -74,6 +77,7 @@ class LeadExclusaoService
                         'whatsapp_invalido' => (bool) $lead->contato_whatsapp_invalido,
                     ],
                     // Atividades são APAGADAS: o snapshot guarda o conteúdo, não só os ids.
+                    'pessoas' => $pessoas,
                     'atividades_movidas' => $atividades->pluck('id')->all(),
                     'atividades' => $atividades->map(fn ($a) => $a->only(['id', 'usuario_id', 'tipo', 'resultado', 'descricao', 'agendado_para', 'concluido_em', 'created_at']))->all(),
                     'rota_itens' => $itens->map(fn ($i) => $i->only(['id', 'rota_id', 'ordem', 'status', 'motivo_inclusao', 'atividade_id']))->all(),
@@ -88,6 +92,9 @@ class LeadExclusaoService
 
             // ---- apagar / desvincular
             LeadAtividade::where('lead_id', $lead->id)->delete();
+            if ($pessoas) {
+                \App\Models\Fornecedores\LeadContato::where('lead_id', $lead->id)->delete();
+            }
             if (Instalacao::propostas()) {
                 // só rascunhos (sem número) chegam aqui: proposta emitida bloqueia a exclusão
                 \App\Models\Fornecedores\Proposta::where('lead_id', $lead->id)->whereNull('numero')->delete();
@@ -113,7 +120,7 @@ class LeadExclusaoService
             }
 
             $ex->resumo = json_encode($snapshot + ['resultado' => [
-                'atividades' => $atividades->count(), 'etiquetas' => count($etiquetas), 'rota_itens' => $itens->count(),
+                'atividades' => $atividades->count(), 'etiquetas' => count($etiquetas), 'rota_itens' => $itens->count(), 'pessoas' => count($pessoas),
                 'inscricoes_desvinculadas' => count($inscricoes), 'empresa_apagada' => $apagarEmpresa,
             ]], JSON_UNESCAPED_UNICODE);
             $ex->finalizar(Execucao::SUCESSO);

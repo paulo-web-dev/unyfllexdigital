@@ -107,8 +107,13 @@ class LpInscricaoService
         $empresa = $i->cnpj ? $this->empresa($i) : null;
 
         $porEmpresa = $empresa ? Lead::where('empresa_id', $empresa->id)->first() : null;
-        $porWhats = Lead::abertos()->where('contato_whatsapp', $i->whatsapp)->orderByDesc('id')->first();
-        $porEmail = Lead::abertos()->where('contato_email', $i->email)->orderByDesc('id')->first();
+        // Dedup pelo contato: o que a pessoa informou na pré-inscrição (contato_*) e, com o 010, as pessoas de contato do lead.
+        $pessoa = fn (string $col, $valor) => fn ($w) => $w->whereExists(fn ($s) => $s->selectRaw('1')->from('forn_lead_contatos as lcd')
+            ->whereColumn('lcd.lead_id', 'forn_leads.id')->where("lcd.{$col}", $valor));
+        $porWhats = Lead::abertos()->where(fn ($w) => $w->where('contato_whatsapp', $i->whatsapp)
+            ->when(Instalacao::contatos() && $i->whatsapp, fn ($x) => $x->orWhere($pessoa('telefone', $i->whatsapp))))->orderByDesc('id')->first();
+        $porEmail = Lead::abertos()->where(fn ($w) => $w->where('contato_email', $i->email)
+            ->when(Instalacao::contatos() && $i->email, fn ($x) => $x->orWhere($pessoa('email', mb_strtolower((string) $i->email)))))->orderByDesc('id')->first();
 
         $lead = $porEmpresa ?? $porWhats ?? $porEmail;
         // Lead achado pelo contato, mas de OUTRA empresa: esta empresa ganha um lead próprio.
@@ -120,6 +125,10 @@ class LpInscricaoService
 
         $novo = ! $lead;
         $lead = $novo ? $this->criarLead($i, $empresa) : $this->atualizarLead($lead, $i, $empresa);
+        if ($lead->etapa !== 'opt_out') {
+            // 010: a pessoa vira contato do lead (principal se o lead não tiver nenhum; sem duplicar WhatsApp/e-mail)
+            app(LeadContatoService::class)->daPreInscricao($lead, $i->nome, $i->whatsapp, $i->email);
+        }
 
         $i->forceFill([
             'lead_id' => $lead->id, 'empresa_id' => $empresa?->id, 'lead_novo' => $novo,

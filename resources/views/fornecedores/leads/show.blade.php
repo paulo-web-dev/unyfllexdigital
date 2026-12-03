@@ -83,6 +83,9 @@
     <div class="row g-3">
         {{-- Coluna lateral --}}
         <div class="col-lg-4 order-lg-1 order-2">
+            @if ($contatosInstalados)
+                @include('fornecedores._partials.lead-contatos', ['lead' => $lead, 'empresa' => $empresa])
+            @else
             <div class="fx-card mb-3">
                 <div class="fx-card__head"><h2>Contato</h2>@if ($emailContato)<a href="mailto:{{ $emailContato }}" class="small">e-mail</a>@endif</div>
                 <div class="fx-card__body">
@@ -140,6 +143,7 @@
                     </details>
                 </div>
             </div>
+            @endif
 
             <div class="fx-card mb-3">
                 <div class="fx-card__head"><h2>Lead</h2></div>
@@ -324,8 +328,12 @@
                                 <span class="fx-tl__icon fx-tl__icon--{{ $a->tipo }}"><i data-lucide="{{ $icones[$a->tipo] ?? 'dot' }}"></i></span>
                                 <div>
                                     <div class="d-flex gap-2 flex-wrap align-items-center">
-                                        <strong>{{ $a->tipoLabel() }}</strong>
-                                        @if ($a->resultado)<span class="fx-badge fx-badge--neutral fx-badge--plain">{{ $a->resultadoLabel() }}</span>@endif
+                                        @if ($a->tipo === 'ligacao' && $a->contato_rotulo)
+                                            <strong>Ligação para {{ $a->contato_rotulo }}{{ $a->resultado ? ': '.mb_strtolower($a->resultadoLabel()) : '' }}</strong>
+                                        @else
+                                            <strong>{{ $a->tipoLabel() }}</strong>
+                                            @if ($a->resultado)<span class="fx-badge fx-badge--neutral fx-badge--plain">{{ $a->resultadoLabel() }}</span>@endif
+                                        @endif
                                         @if ($a->estaPendente())<span class="fx-badge fx-badge--warning fx-badge--plain">para {{ F::quando($a->agendado_para) }}</span>@endif
                                     </div>
                                     @if ($a->descricao)<div class="fx-tl__texto">{{ $a->descricao }}</div>@endif

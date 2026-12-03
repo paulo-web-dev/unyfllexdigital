@@ -89,6 +89,33 @@
       });
     });
 
+    // Copiar (contatos): <button data-fx-copiar="texto">. Feedback discreto "Copiado" por 1,5 s.
+    document.querySelectorAll('[data-fx-copiar]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var texto = btn.getAttribute('data-fx-copiar');
+        var aviso = function () {
+          var antes = btn.getAttribute('data-fx-rotulo') || btn.innerHTML;
+          btn.setAttribute('data-fx-rotulo', antes);
+          btn.classList.add('fx-copiado');
+          btn.innerHTML = '<span>Copiado</span>';
+          setTimeout(function () { btn.innerHTML = antes; btn.classList.remove('fx-copiado'); if (window.lucide) window.lucide.createIcons(); }, 1500);
+        };
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(texto).then(aviso, function () { window.prompt('Copie:', texto); });
+        } else {
+          var t = document.createElement('textarea'); t.value = texto; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+          document.body.appendChild(t); t.select();
+          try { document.execCommand('copy') ? aviso() : window.prompt('Copie:', texto); } catch (e) { window.prompt('Copie:', texto); }
+          document.body.removeChild(t);
+        }
+      });
+    });
+
+    // Remover contato: confirmação
+    document.querySelectorAll('[data-fx-confirmar]').forEach(function (form) {
+      form.addEventListener('submit', function (e) { if (!window.confirm(form.getAttribute('data-fx-confirmar'))) e.preventDefault(); });
+    });
+
     // Auto-submit de filtros: <select data-fx-autosubmit>
     document.querySelectorAll('[data-fx-autosubmit]').forEach(function (el) {
       el.addEventListener('change', function () { el.form && el.form.submit(); });

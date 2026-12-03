@@ -17,6 +17,10 @@
     ];
     // WhatsApp informado na LP primeiro, depois os telefones da empresa (Lead::telefonesDeContato()).
     $telefones = $lead->telefonesDeContato();
+    // Com o 010: "Com quem falou?" = contatos (o principal já selecionado) + telefones da empresa.
+    $comContatos = \App\Services\Fornecedores\Instalacao::contatos();
+    $pessoas = $comContatos ? $lead->listaContatos()->filter(fn ($c) => $c->telefone) : collect();
+    $telEmpresa = $comContatos ? array_values(array_diff($lead->telefonesDaEmpresa(), $pessoas->pluck('telefone')->all())) : [];
     $uid = 'rc'.substr(md5($action), 0, 6);
 @endphp
 <form method="POST" action="{{ $action }}" class="fx-contato {{ ! empty($compacto) ? 'fx-contato--compacto' : '' }}" data-fx-contato novalidate>
@@ -24,14 +28,30 @@
     <input type="hidden" name="tipo" value="ligacao">
     {!! $extra ?? '' !!}
 
-    @if (count($telefones) > 1)
+    @if ($comContatos && ($pessoas->count() + count($telEmpresa)) > 1)
+        <div class="mb-2">
+            <label class="form-label small" for="{{ $uid }}-tel">Com quem falou?</label>
+            <select id="{{ $uid }}-tel" name="telefone" class="form-select form-select-sm">
+                @foreach ($pessoas as $pc)
+                    <option value="c:{{ $pc->id }}" @selected($pc->principal)>{{ $pc->rotulo() }} · {{ F::telefone($pc->telefone) }}{{ $pc->telefone_invalido ? ' (inválido)' : '' }}</option>
+                @endforeach
+                @foreach ($telEmpresa as $t)
+                    <option value="e:{{ $t }}" @selected($pessoas->isEmpty() && $loop->first)>Telefone da empresa · {{ F::telefone($t) }}</option>
+                @endforeach
+            </select>
+        </div>
+    @elseif ($comContatos && $pessoas->count() === 1)
+        <input type="hidden" name="telefone" value="c:{{ $pessoas->first()->id }}">
+    @elseif ($comContatos && count($telEmpresa) === 1)
+        <input type="hidden" name="telefone" value="e:{{ $telEmpresa[0] }}">
+    @elseif (! $comContatos && count($telefones) > 1)
         <div class="mb-2">
             <label class="form-label small" for="{{ $uid }}-tel">Número discado</label>
             <select id="{{ $uid }}-tel" name="telefone" class="form-select form-select-sm">
                 @foreach ($telefones as $t)<option value="{{ $t }}">{{ F::telefone($t) }}{{ $lead->contato_whatsapp ? " · ".$lead->origemTelefone($t) : "" }}</option>@endforeach
             </select>
         </div>
-    @elseif (count($telefones) === 1)
+    @elseif (! $comContatos && count($telefones) === 1)
         <input type="hidden" name="telefone" value="{{ $telefones[0] }}">
     @endif
 

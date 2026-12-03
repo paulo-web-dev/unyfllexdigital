@@ -59,7 +59,8 @@ class LeadController extends Controller
     {
         $usuario = $this->acesso($lead);
         $lp = Instalacao::lp();
-        $lead->load(array_merge(['empresa', 'responsavel:id,nome'], $lp ? ['etiquetas'] : []));
+        $contatos = Instalacao::contatos();
+        $lead->load(array_merge(['empresa', 'responsavel:id,nome'], $lp ? ['etiquetas'] : [], $contatos ? ['contatosOrdenados'] : []));
         $empresa = $lead->empresa; // null = lead da LP sem CNPJ
 
         return view('fornecedores.leads.show', [
@@ -83,6 +84,8 @@ class LeadController extends Controller
             'propostas' => $propInst ? $lead->propostasRecentes()->with('consultor:id,nome')->limit(20)->get() : collect(),
             // Pagamento pelo Asaas (009): cobranças da proposta em destaque
             'pagamentosInstalados' => Instalacao::pagamentos(),
+            // Vários contatos por lead (010)
+            'contatosInstalados' => $contatos,
         ]);
     }
 
@@ -130,7 +133,7 @@ class LeadController extends Controller
             'resultado' => ['required_if:tipo,ligacao', 'nullable', Rule::in(array_keys(LeadAtividade::RESULTADOS))],
             'observacao' => ['nullable', 'string', 'max:5000', 'required_if:tipo,nota'],
             'retorno' => ['nullable', 'date', 'required_if:tipo,tarefa'],
-            'telefone' => ['nullable', 'string', 'max:20'],
+            'telefone' => ['nullable', 'string', 'max:30'], // número, ou "c:{id}" (contato) / "e:{tel}" (empresa)
         ], [
             'resultado.required_if' => 'Escolha o resultado da ligação.',
             'observacao.required_if' => 'Escreva a nota.',
@@ -164,12 +167,14 @@ class LeadController extends Controller
     {
         $usuario = $this->acesso($lead);
         $lead->load('empresa');
-        $tel = preg_replace('/\D/', '', (string) $request->input('telefone')) ?: $lead->telefonePrincipalDeContato();
-        if (! $tel || ! in_array($tel, $lead->telefonesDeContato(), true)) {
-            return back()->with('error', 'Telefone inválido para WhatsApp.');
-        }
         try {
-            $this->atividades->registrarWhatsapp($lead, $usuario, $tel);
+            // contato_id (010) = WhatsApp daquele contato; senão o telefone informado (ou o principal).
+            $sel = $request->filled('contato_id') ? 'c:'.(int) $request->input('contato_id') : (string) $request->input('telefone');
+            [$contato, $tel] = app(\App\Services\Fornecedores\LeadContatoService::class)->resolver($lead, $sel);
+            if (! $tel) {
+                return back()->with('error', 'Telefone inválido para WhatsApp.');
+            }
+            $this->atividades->registrarWhatsapp($lead, $usuario, $tel, $contato);
         } catch (InvalidArgumentException $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -210,7 +215,8 @@ class LeadController extends Controller
 
         // Contato da pessoa (LP). Trocar o WhatsApp desfaz a marca de "inválido".
         $contato = [];
-        if (Instalacao::lp() && $request->has('contato_whatsapp')) {
+        // Com o 010 os contato_* ficam congelados como registro da pré-inscrição (os contatos têm tela própria).
+        if (Instalacao::lp() && ! Instalacao::contatos() && $request->has('contato_whatsapp')) {
             $whats = Normalizador::telefone($dados['contato_whatsapp'] ?? null);
             if (($dados['contato_whatsapp'] ?? '') !== '' && ! $whats) {
                 return $invalido();

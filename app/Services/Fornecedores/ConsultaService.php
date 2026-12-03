@@ -155,7 +155,11 @@ class ConsultaService
                 ->when($lp, fn ($x) => $x->orWhere('forn_leads.empresa_nome_informada', 'like', $like)
                     ->orWhere('forn_leads.contato_nome', 'like', $like)
                     ->orWhere('forn_leads.contato_email', 'like', $like)
-                    ->when(strlen($digitos) >= 8, fn ($y) => $y->orWhere('forn_leads.contato_whatsapp', 'like', '%'.$digitos.'%'))));
+                    ->when(strlen($digitos) >= 8, fn ($y) => $y->orWhere('forn_leads.contato_whatsapp', 'like', '%'.$digitos.'%')))
+                ->when(Instalacao::contatos(), fn ($x) => $x->orWhereExists(fn ($s) => $s->selectRaw('1')->from('forn_lead_contatos as lcq')
+                    ->whereColumn('lcq.lead_id', 'forn_leads.id')
+                    ->where(fn ($c) => $c->where('lcq.nome', 'like', $like)->orWhere('lcq.email', 'like', $like)
+                        ->when(strlen($digitos) >= 8, fn ($y) => $y->orWhere('lcq.telefone', 'like', '%'.$digitos.'%'))))));
         }
         if ($usuario->vePorTodos() && $r->filled('vendedor')) {
             $r->input('vendedor') === 'sem'
@@ -205,18 +209,22 @@ class ConsultaService
     }
 
     /**
-     * "Tem telefone utilizável" em SQL (alias "e" = forn_empresas, LEFT JOIN): WhatsApp informado na
-     * LP (não marcado inválido) OU telefone/telefone2 válido da empresa. Mesma regra de
-     * Lead::telefonesDeContato(). Usada na lista de leads e na elegibilidade das rotas.
+     * "Tem telefone utilizável" em SQL (alias "e" = forn_empresas, LEFT JOIN): telefone/telefone2 válido
+     * da empresa OU, com o 010, algum contato com telefone válido (sem o 010: o WhatsApp informado na
+     * LP, não marcado inválido). Mesma regra de Lead::telefonesDeContato(). Usada na lista de leads e
+     * na elegibilidade das rotas.
      */
     public static function condicaoTelefoneValido(?bool $lp = null): \Closure
     {
         $lp ??= Instalacao::lp();
+        $contatos = Instalacao::contatos();
 
         return fn ($w) => $w
             ->where(fn ($a) => $a->whereNotNull('e.telefone')->where('e.telefone', '<>', '')->where('e.telefone_invalido', false))
             ->orWhere(fn ($b) => $b->whereNotNull('e.telefone2')->where('e.telefone2', '<>', '')->where('e.telefone2_invalido', false))
-            ->when($lp, fn ($x) => $x->orWhere(fn ($c) => $c->whereNotNull('forn_leads.contato_whatsapp')
+            ->when($contatos, fn ($x) => $x->orWhereExists(fn ($s) => $s->selectRaw('1')->from('forn_lead_contatos as lc')
+                ->whereColumn('lc.lead_id', 'forn_leads.id')->whereNotNull('lc.telefone')->where('lc.telefone', '<>', '')->where('lc.telefone_invalido', false)))
+            ->when($lp && ! $contatos, fn ($x) => $x->orWhere(fn ($c) => $c->whereNotNull('forn_leads.contato_whatsapp')
                 ->where('forn_leads.contato_whatsapp', '<>', '')->where('forn_leads.contato_whatsapp_invalido', false)));
     }
 
@@ -225,6 +233,9 @@ class ConsultaService
         $q = $this->filtroLeads($r, $usuario)->with(['empresa', 'responsavel:id,nome']);
         if (Instalacao::lp()) {
             $q->with('etiquetas');
+        }
+        if (Instalacao::contatos()) {
+            $q->with('contatosOrdenados'); // contato principal e telefones sem uma consulta por lead
         }
         match ($r->input('ordem')) {
             'contato' => $q->orderByRaw('forn_leads.ultimo_contato_em IS NOT NULL')->orderBy('forn_leads.ultimo_contato_em'),

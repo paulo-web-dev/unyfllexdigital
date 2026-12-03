@@ -320,6 +320,67 @@ class Instalacao
         ];
     }
 
+    // Contatos = 010_contatos.sql (vários contatos por lead).
+    public const CONTATOS = ['forn_lead_contatos'];
+
+    public const CONTATOS_COLUNAS = [
+        'forn_lead_atividades' => ['contato_id', 'telefone', 'contato_rotulo'],
+        'forn_propostas' => ['contato_id'],
+    ];
+
+    /** Bloco "Contatos", contato na ligação e A/C por contato só existem depois do 010 (e do 008). Sem ele, tudo como antes. */
+    public static function contatos(): bool
+    {
+        if (! array_key_exists('__contatos', self::$cache)) {
+            self::$cache['__contatos'] = self::lp() && self::propostas() && self::todas(self::CONTATOS) && empty(self::colunasFaltandoContatos());
+        }
+
+        return self::$cache['__contatos'];
+    }
+
+    public static function colunasFaltandoContatos(): array
+    {
+        $faltando = [];
+        foreach (self::CONTATOS_COLUNAS as $tabela => $colunas) {
+            try {
+                $existentes = array_map('strtolower', Schema::getColumnListing($tabela));
+            } catch (Throwable) {
+                $existentes = [];
+            }
+            foreach (array_diff($colunas, $existentes) as $c) {
+                $faltando[] = "{$tabela}.{$c}";
+            }
+        }
+
+        return $faltando;
+    }
+
+    /** Conferência pós-SQL (para rodar no tinker depois do 010). */
+    public static function diagnosticoContatos(): array
+    {
+        $r = [
+            'ok' => self::contatos(),
+            'lp' => self::lp(),
+            'propostas' => self::propostas(),
+            'tabelas_faltando' => array_values(array_filter(self::CONTATOS, fn ($t) => ! self::tem($t))),
+            'colunas_faltando' => self::colunasFaltandoContatos(),
+        ];
+        if (self::tem('forn_lead_contatos')) {
+            try {
+                $r['contatos'] = \Illuminate\Support\Facades\DB::table('forn_lead_contatos')->count();
+                $r['leads_com_contato'] = \Illuminate\Support\Facades\DB::table('forn_lead_contatos')->distinct()->count('lead_id');
+                $r['leads_com_contato_da_pre_inscricao_sem_migrar'] = \Illuminate\Support\Facades\DB::table('forn_leads as l')
+                    ->where(fn ($w) => $w->where('l.contato_whatsapp', '<>', '')->orWhere('l.contato_email', '<>', ''))
+                    ->whereNotExists(fn ($s) => $s->selectRaw('1')->from('forn_lead_contatos as c')->whereColumn('c.lead_id', 'l.id'))
+                    ->count();
+            } catch (Throwable $e) {
+                $r['erro'] = $e->getMessage();
+            }
+        }
+
+        return $r;
+    }
+
     /** Limpa o cache por request (testes e comandos longos). */
     public static function limpar(): void
     {

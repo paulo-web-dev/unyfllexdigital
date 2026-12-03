@@ -24,7 +24,8 @@ class LeadAtividade extends Model
 
     protected $table = 'forn_lead_atividades';
 
-    protected $fillable = ['lead_id', 'usuario_id', 'tipo', 'resultado', 'descricao', 'agendado_para', 'concluido_em'];
+    // contato_id, telefone e contato_rotulo só existem depois do 010 (só são gravados quando Instalacao::contatos()).
+    protected $fillable = ['lead_id', 'usuario_id', 'tipo', 'resultado', 'descricao', 'agendado_para', 'concluido_em', 'contato_id', 'telefone', 'contato_rotulo'];
 
     protected $casts = [
         'agendado_para' => 'datetime',
@@ -39,6 +40,12 @@ class LeadAtividade extends Model
     public function usuario(): BelongsTo
     {
         return $this->belongsTo(Usuario::class, 'usuario_id');
+    }
+
+    /** Contato com quem falou (010). O rótulo gravado vale mesmo se o contato for editado ou removido. */
+    public function contato(): BelongsTo
+    {
+        return $this->belongsTo(LeadContato::class, 'contato_id');
     }
 
     public function tipoLabel(): string

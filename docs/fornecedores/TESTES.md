@@ -23,6 +23,7 @@ php tests/fornecedores/rodar.php --suite=fase3b       # filtros/limites das atas
 php tests/fornecedores/rodar.php --suite=lp           # LP "Seja Fornecedor": pré-inscrição → CRM, lead sem empresa em todas as telas
 php tests/fornecedores/rodar.php --suite=propostas    # Gerador de Propostas (008) + LP com os fatos oficiais; Gotenberg simulado
 php tests/fornecedores/rodar.php --suite=pagamentos   # pagamento das propostas pelo Asaas (009); Asaas simulado com estado (Http::fake)
+php tests/fornecedores/rodar.php --suite=contatos     # vários contatos por lead (010): CRUD, principal, ligação/WhatsApp por contato, LP, rota 390 px, mesclagem, CSV
 php tests/fornecedores/rodar.php --suite=webhook      # regressão do webhook das minisséries: token (falha fechado, hash_equals) e fluxo antigo
 php tests/fornecedores/rodar.php --suite=n8n          # só a simulação dos workflows
 ```
@@ -53,7 +54,7 @@ Validação feita em 27/11/2026: com o bug da rota reintroduzido de propósito, 
 | Opção | Valores | Padrão |
 |---|---|---|
 | `--banco` | `ambos`, `sqlite`, `isolado` | `ambos` |
-| `--suite` | `todas`, `fase1`, `fase2`, `fase3`, `fase3b`, `lp`, `propostas`, `pagamentos`, `webhook`, `n8n` | `todas` |
+| `--suite` | `todas`, `fase1`, `fase2`, `fase3`, `fase3b`, `lp`, `propostas`, `pagamentos`, `contatos`, `webhook`, `n8n` | `todas` |
 | `--etapas` | etapas da Fase 2, na ordem: `enriquecimento,leads,rotas,agenda,dashboard`. Há também `visual`, que só monta um cenário para inspeção | todas |
 | `--mysql-bin` | pasta do `mysqld` (nesta máquina: `C:\Users\paulo\mysql-8.4\mysql-8.4.13.1-winx64\bin`) | `$FORN_TESTE_MYSQL_BIN`, depois `C:\xampp\mysql\bin`, depois o PATH |
 
@@ -126,6 +127,10 @@ tests/fornecedores/
   lp.php               LP "Seja Fornecedor" (007): página, validação, honeypot, limite, dedup, opt-out, responsável, rota, score, WhatsApp, telas sem empresa, exportação, vínculo e mesclagem
   propostas.php        Propostas (008): tabela 1–30, desconto/limite/aprovação, validade, numeração (concorrência), snapshot, link público, visualizações,
                        status e efeitos no lead, permissões dos 3 papéis, drivers navegador e gotenberg (Http::fake), WhatsApp, métricas e comissão, LP
+  contatos.php         Contatos do lead (010): SQL idempotente e migração da pré-inscrição, CRUD com os 3 papéis, um só principal (UNIQUE),
+                       ordem de telefonesDeContato(), ligação e número inválido por contato, WhatsApp por contato, LP, Minha rota (HTML em
+                       %TEMP%/forn_rota_390_<banco>.html para conferir em 390 px), kanban/lista, A/C e WhatsApp da proposta e do pagamento,
+                       mesclagem, exclusão, CSV (regra do MEI) e lead sem empresa
   propostas/_numerar.php  processo filho do teste de concorrência da numeração (só no servidor isolado)
   n8n/simular.mjs      simulação dos workflows n8n
 ```

@@ -242,4 +242,36 @@ function forn_schema_sqlite(int $fase): void
         $t->id(); $t->string('event_id', 60)->unique(); $t->string('tipo', 60); $t->string('payment_id', 40)->nullable(); $t->unsignedBigInteger('pagamento_id')->nullable();
         $t->json('payload')->nullable(); $t->string('resultado', 300)->nullable(); $t->timestamp('processado_em')->nullable(); $t->timestamp('created_at')->nullable();
     });
+    if ($fase < 8) {
+        return;
+    }
+
+    // ---- Vários contatos por lead (010). principal_lead: no SQLite um índice UNIQUE parcial faz o papel da coluna gerada.
+    $s->create('forn_lead_contatos', function (Blueprint $t) {
+        $t->id(); $t->unsignedBigInteger('lead_id'); $t->string('nome', 150); $t->string('cargo', 80)->nullable(); $t->string('telefone', 11)->nullable();
+        $t->boolean('tem_whatsapp')->default(false); $t->string('email', 190)->nullable(); $t->string('observacao', 255)->nullable();
+        $t->boolean('principal')->default(false); $t->boolean('telefone_invalido')->default(false); $t->unsignedBigInteger('criado_por')->nullable();
+        $t->timestamps(); $t->index(['lead_id', 'principal']); $t->index('telefone');
+    });
+    \Illuminate\Support\Facades\DB::statement('CREATE UNIQUE INDEX forn_lead_contatos_principal_unique ON forn_lead_contatos (lead_id) WHERE principal = 1');
+    $s->table('forn_lead_atividades', function (Blueprint $t) {
+        $t->unsignedBigInteger('contato_id')->nullable(); $t->string('telefone', 11)->nullable(); $t->string('contato_rotulo', 240)->nullable();
+    });
+    $s->table('forn_propostas', function (Blueprint $t) {
+        $t->unsignedBigInteger('contato_id')->nullable();
+    });
+    forn_sqlite_migrar_contatos();
+}
+
+/** Migração dos contatos da pré-inscrição (mesma regra do INSERT do 010_contatos.sql), idempotente. */
+function forn_sqlite_migrar_contatos(): void
+{
+    \Illuminate\Support\Facades\DB::statement("INSERT INTO forn_lead_contatos (lead_id, nome, telefone, tem_whatsapp, email, observacao, principal, telefone_invalido, created_at, updated_at)
+        SELECT l.id, COALESCE(NULLIF(TRIM(l.contato_nome), ''), 'Contato da pré-inscrição'), NULLIF(l.contato_whatsapp, ''),
+               CASE WHEN NULLIF(l.contato_whatsapp, '') IS NULL THEN 0 ELSE 1 END, NULLIF(LOWER(TRIM(l.contato_email)), ''),
+               CASE WHEN l.origem = 'lp' THEN 'Informado na pré-inscrição da LP' END, 1,
+               CASE WHEN NULLIF(l.contato_whatsapp, '') IS NULL THEN 0 ELSE l.contato_whatsapp_invalido END, datetime('now'), datetime('now')
+        FROM forn_leads l
+        WHERE (NULLIF(l.contato_whatsapp, '') IS NOT NULL OR NULLIF(TRIM(l.contato_email), '') IS NOT NULL)
+          AND NOT EXISTS (SELECT 1 FROM forn_lead_contatos c WHERE c.lead_id = l.id)");
 }

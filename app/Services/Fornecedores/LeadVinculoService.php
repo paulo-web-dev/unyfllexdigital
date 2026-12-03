@@ -125,6 +125,9 @@ class LeadVinculoService
                         'nome' => $origem->contato_nome, 'email' => $origem->contato_email, 'whatsapp' => $origem->contato_whatsapp,
                         'whatsapp_invalido' => (bool) $origem->contato_whatsapp_invalido,
                     ],
+                    // 010: pessoas de contato da origem (movidas para o destino sem duplicar telefone)
+                    'pessoas' => Instalacao::contatos() ? \App\Models\Fornecedores\LeadContato::where('lead_id', $origem->id)->orderBy('id')->get()
+                        ->map(fn ($c) => $c->only(['id', 'nome', 'cargo', 'telefone', 'tem_whatsapp', 'email', 'observacao', 'principal', 'telefone_invalido']))->all() : [],
                     'atividades_movidas' => $atividades,
                     'rota_itens' => $itens->map(fn ($i) => $i->only(['id', 'rota_id', 'ordem', 'status', 'motivo_inclusao', 'atividade_id']))->all(),
                     'inscricoes_lp' => $inscricoes,
@@ -146,6 +149,7 @@ class LeadVinculoService
             foreach ($origem->etiquetas as $et) {
                 $destino->etiquetar($et->etiqueta, $autor->id);
             }
+            app(LeadContatoService::class)->mesclar($origem, $destino); // 010: pessoas de contato, sem duplicar telefone
             LeadEtiqueta::where('lead_id', $origem->id)->delete();
 
             // ---- rota: sem duplicar o lead na mesma rota

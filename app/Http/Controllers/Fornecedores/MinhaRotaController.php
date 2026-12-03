@@ -48,7 +48,7 @@ class MinhaRotaController extends Controller
             'resultado' => ['required', Rule::in(array_keys(LeadAtividade::RESULTADOS))],
             'observacao' => ['nullable', 'string', 'max:5000'],
             'retorno' => ['nullable', 'date'],
-            'telefone' => ['nullable', 'string', 'max:20'],
+            'telefone' => ['nullable', 'string', 'max:30'], // número, ou "c:{id}" (contato) / "e:{tel}" (empresa)
         ], ['resultado.required' => 'Escolha o resultado da ligação.']);
 
         try {
