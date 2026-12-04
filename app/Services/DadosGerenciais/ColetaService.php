@@ -6,7 +6,6 @@ use App\Models\DadosGerenciais\Coleta;
 use App\Models\DadosGerenciais\Execucao;
 use App\Models\DadosGerenciais\Municipio;
 use App\Models\DadosGerenciais\Orgao;
-use App\Models\DadosGerenciais\ResumoMunicipioAno;
 use App\Models\DadosGerenciais\Usuario;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -17,14 +16,18 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Ciclo de vida das coletas (CONTEXTO §6):
- *   criar / todos os clientes (fila sequencial por "grupo") → disparo no n8n → lotes → órgãos →
- *   concluída (classificação + valores + resumo) ou erro → próxima da fila.
- * Sem filas/jobs: a fila "todos os clientes" anda quando o n8n avisa concluída/erro.
+ * Ciclo de vida das coletas (CONTEXTO §6 e §13):
+ *   criar → disparo no n8n → lotes → órgãos → concluída (classificação + valores + resumo) ou erro.
+ *   Mercado (Fase 1.1): uma UF + um mês → lotes de contratações → recálculo por município → concluída.
+ * Coletas de lote (Fase 1.1) seguem pela FilaService (concorrência global, reenvio, 429).
+ * Coletas antigas do "todos os clientes" (grupo, sem lote) seguem a fila sequencial por grupo.
+ * Sem filas/jobs: a fila anda pelos callbacks do n8n e pelo dados:fila (agendador, a cada minuto).
  */
 class ColetaService
 {
     public const WORKFLOW = 'coleta-municipio';
+
+    public const WORKFLOW_UF = 'coleta-uf';
 
     public function __construct(private N8nService $n8n, private ClassificacaoService $classificacao, private ResumoService $resumos) {}
 
@@ -107,14 +110,23 @@ class ColetaService
     }
 
     /** Cancela: lotes seguintes do n8n passam a receber 409 e o workflow para. */
-    public function cancelar(Coleta $coleta, Usuario $usuario): void
+    public function cancelar(Coleta $coleta, Usuario $usuario, bool $seguirFila = true): void
     {
-        if (! $coleta->ativa()) {
+        if (! $coleta->ativa() && ! ($coleta->status === Coleta::ERRO && $coleta->lote_id)) {
             throw new InvalidArgumentException('Esta coleta não está ativa.');
         }
-        $this->marcarErro($coleta, 'Cancelada por '.$usuario->nome.'.');
-        if ($coleta->grupo) {
-            $this->avancarFila($coleta->grupo);
+        $mensagem = 'Cancelada por '.$usuario->nome.'.';
+        if (Instalacao::fase11()) {
+            $coleta->forceFill(['status' => Coleta::CANCELADA, 'erro_mensagem' => $mensagem, 'proxima_tentativa_em' => null])->save();
+            $execucao = $coleta->execucao_id ? Execucao::find($coleta->execucao_id) : null;
+            if ($execucao && $execucao->status === Execucao::RODANDO) {
+                $execucao->finalizar(Execucao::ERRO, $mensagem);
+            }
+        } else {
+            $this->marcarErro($coleta, $mensagem);
+        }
+        if ($seguirFila) {
+            $this->seguirFila($coleta);
         }
     }
 
@@ -139,10 +151,16 @@ class ColetaService
             'execucao_id' => $execucao->id, 'status' => Coleta::PENDENTE, 'erro_mensagem' => null,
             'iniciada_em' => $doCursor && $coleta->iniciada_em ? $coleta->iniciada_em : now(),
             'concluida_em' => null, 'lote_recebido_em' => null,
-        ])->save();
+        ] + (Instalacao::fase11() ? ['proxima_tentativa_em' => null] : []))->save();
+
+        if ($coleta->mercado()) {
+            $execucao->forceFill(['workflow' => self::WORKFLOW_UF])->save();
+        }
 
         try {
-            $this->n8n->disparar($this->n8n->webhookColeta(), $this->payload($coleta, $doCursor));
+            $coleta->mercado()
+                ? $this->n8n->disparar($this->n8n->webhookColetaUf(), $this->payloadMercado($coleta, $doCursor))
+                : $this->n8n->disparar($this->n8n->webhookColeta(), $this->payload($coleta, $doCursor));
             $execucao->gravarResumo(['disparo' => now()->toIso8601String(), 'retomada' => $doCursor, 'cursor' => $doCursor ? $coleta->cursor : null]);
         } catch (Throwable $e) {
             $this->marcarErro($coleta, $e->getMessage());
@@ -170,6 +188,35 @@ class ColetaService
             'callbacks' => [
                 'lote' => $this->n8n->callbackUrl('lote'),
                 'orgaos' => $this->n8n->callbackUrl('coletas/'.$coleta->id.'/orgaos'),
+                'concluida' => $this->n8n->callbackUrl('concluida'),
+                'erro' => $this->n8n->callbackUrl('erro'),
+            ],
+        ];
+    }
+
+    /** Payload do workflow coleta-uf: uma UF, um mês, modalidades 8 e 9, sem contratos. */
+    public function payloadMercado(Coleta $coleta, bool $doCursor): array
+    {
+        $mes = Carbon::create($coleta->ano, (int) $coleta->mes, 1);
+        $janela = $this->janelas($mes->copy(), $mes->copy()->endOfMonth());
+
+        return [
+            'coleta_id' => $coleta->id,
+            'execucao_id' => $coleta->execucao_id,
+            'uf' => $coleta->uf,
+            'ano' => $coleta->ano,
+            'mes' => (int) $coleta->mes,
+            'cursor' => $doCursor ? $coleta->cursor : null,
+            'meses' => $janela,
+            'modalidades' => array_values(array_map('intval', (array) config('dados_gerenciais.mercado.modalidades', [8, 9]))),
+            'esferas' => array_values((array) config('dados_gerenciais.pncp.esferas', ['M'])),
+            'tamanho_pagina_contratacoes' => (int) config('dados_gerenciais.mercado.tamanho_pagina', 50),
+            'pausa_ms' => (int) config('dados_gerenciais.pncp.pausa_ms', 250),
+            'pncp' => ['consulta' => config('dados_gerenciais.pncp.url_consulta'), 'pncp' => config('dados_gerenciais.pncp.url_pncp')],
+            'callback_url' => $this->n8n->callbackBase().'/api/n8n/dados',
+            'callbacks' => [
+                'lote' => $this->n8n->callbackUrl('lote'),
+                'recalcular' => $this->n8n->callbackUrl('coletas/'.$coleta->id.'/recalcular'),
                 'concluida' => $this->n8n->callbackUrl('concluida'),
                 'erro' => $this->n8n->callbackUrl('erro'),
             ],
@@ -222,6 +269,11 @@ class ColetaService
         if ($coleta->status === Coleta::CONCLUIDA) {
             return;
         }
+        if ($coleta->mercado()) {
+            $this->concluirMercado($coleta, $resumoN8n);
+
+            return;
+        }
 
         try {
             $coleta->forceFill(['etapa' => 'classificacao', 'status' => Coleta::EM_ANDAMENTO, 'lote_recebido_em' => now()])->save();
@@ -251,6 +303,10 @@ class ColetaService
             ])->save();
 
             Municipio::where('codigo_ibge', $ibge)->update(['ultima_coleta_em' => now()]);
+            $this->resumos->atualizarCobertura($ibge, (int) $coleta->ano);
+            foreach ($recalculados as $ano) {
+                $this->resumos->atualizarCobertura($ibge, (int) $ano);
+            }
 
             if ($execucao = $coleta->execucao) {
                 $execucao->gravarResumo(array_merge($execucao->resumoArray(), [
@@ -287,10 +343,94 @@ class ColetaService
         $this->seguirFila($coleta);
     }
 
-    // ── Fila "todos os clientes" ────────────────────────────────────────────
+    // ── Mercado: recálculo por município e conclusão ────────────────────────
 
+    /**
+     * Recalcula (classificação + valores + resumo) os municípios tocados pela coleta de mercado,
+     * dentro de um orçamento de tempo. O n8n chama de novo enquanto "restantes" > 0.
+     *
+     * @return array{total:int, processados:int, restantes:int}
+     */
+    public function recalcularMercado(Coleta $coleta, ?float $orcamentoSegundos = null): array
+    {
+        if (! $coleta->mercado()) {
+            throw new InvalidArgumentException('Só a coleta de mercado tem a etapa de recálculo.');
+        }
+        $orcamento = $orcamentoSegundos ?? (float) config('dados_gerenciais.mercado.recalculo_segundos_por_chamada', 25);
+        $cursor = $coleta->cursor ?? [];
+        if (($cursor['etapa'] ?? null) !== 'recalculo' || ! isset($cursor['municipios'])) {
+            $municipios = DB::table('dg_contratacoes')->where('coleta_id', $coleta->id)->whereNotNull('codigo_ibge')
+                ->distinct()->orderBy('codigo_ibge')->pluck('codigo_ibge')->map(fn ($i) => (string) $i)->values()->all();
+            $cursor = ['etapa' => 'recalculo', 'municipios' => $municipios, 'feitos' => 0];
+        }
+
+        @set_time_limit(max(60, (int) ceil($orcamento) + 60));
+        $inicio = microtime(true);
+        $feitos = (int) $cursor['feitos'];
+        $total = count($cursor['municipios']);
+        $processados = 0;
+        while ($feitos < $total) {
+            $this->classificacao->processarMunicipioAno($cursor['municipios'][$feitos], (int) $coleta->ano);
+            $feitos++;
+            $processados++;
+            if (microtime(true) - $inicio >= $orcamento) {
+                break;
+            }
+        }
+        $cursor['feitos'] = $feitos;
+        $coleta->forceFill([
+            'etapa' => 'recalculo', 'status' => Coleta::EM_ANDAMENTO, 'cursor' => $cursor, 'lote_recebido_em' => now(),
+        ])->save();
+
+        return ['total' => $total, 'processados' => $processados, 'restantes' => $total - $feitos];
+    }
+
+    private function concluirMercado(Coleta $coleta, array $resumoN8n): void
+    {
+        try {
+            // Normalmente o n8n já zerou o recálculo; se faltou algo, termina aqui.
+            do {
+                $r = $this->recalcularMercado($coleta, 240);
+            } while ($r['restantes'] > 0);
+
+            $coleta->forceFill([
+                'status' => Coleta::CONCLUIDA, 'concluida_em' => now(), 'erro_mensagem' => null,
+                'total_contratacoes' => DB::table('dg_contratacoes')->where('coleta_id', $coleta->id)->count(),
+                'total_orgaos' => DB::table('dg_contratacoes')->where('coleta_id', $coleta->id)->whereNotNull('orgao_id')->distinct()->count('orgao_id'),
+            ])->save();
+
+            if ($execucao = $coleta->execucao) {
+                $execucao->gravarResumo(array_merge($execucao->resumoArray(), [
+                    'lotes' => $coleta->total_lotes,
+                    'contratacoes' => $coleta->total_contratacoes,
+                    'orgaos' => $coleta->total_orgaos,
+                    'municipios_recalculados' => $r['total'],
+                    'descartes' => array_diff_key((array) $coleta->contadores, ['anos_afetados' => 1]),
+                    'n8n' => $resumoN8n ?: null,
+                ]));
+                $execucao->finalizar(Execucao::SUCESSO);
+            }
+        } catch (Throwable $e) {
+            Log::error('[dados] falha ao concluir a coleta de mercado '.$coleta->id.': '.$e->getMessage());
+            $this->marcarErro($coleta, 'Falha ao recalcular os municípios: '.$e->getMessage());
+            $this->seguirFila($coleta);
+
+            throw $e;
+        }
+
+        $this->seguirFila($coleta);
+    }
+
+    // ── Fila ────────────────────────────────────────────────────────────────
+
+    /** Depois de concluída/erro/cancelada: lote (FilaService) ou a fila antiga por grupo. */
     public function seguirFila(Coleta $coleta): void
     {
+        if ($coleta->lote_id && Instalacao::fase11()) {
+            app(FilaService::class)->aoTerminar($coleta->fresh() ?? $coleta);
+
+            return;
+        }
         if ($coleta->grupo) {
             $this->avancarFila($coleta->grupo);
         }
@@ -376,6 +516,13 @@ class ColetaService
         return Coleta::where('codigo_ibge', $ibge)->where('ano', $ano)->whereIn('status', Coleta::ATIVOS)->latest('id')->first();
     }
 
+    /** Coleta de mercado ativa da mesma UF/ano/mês. */
+    public function ativaDoMercado(string $uf, int $ano, int $mes): ?Coleta
+    {
+        return Coleta::where('modo', 'mercado')->where('uf', $uf)->where('ano', $ano)->where('mes', $mes)
+            ->whereIn('status', Coleta::ATIVOS)->latest('id')->first();
+    }
+
     public function marcarErro(Coleta $coleta, string $mensagem): void
     {
         $coleta->forceFill(['status' => Coleta::ERRO, 'erro_mensagem' => mb_substr($mensagem, 0, 1000)])->save();
@@ -385,7 +532,7 @@ class ColetaService
         }
     }
 
-    private function janelas(Carbon $inicio, Carbon $fim): array
+    public function janelas(Carbon $inicio, Carbon $fim): array
     {
         $hoje = Tempo::agora()->startOfDay();
         if ($fim->gt($hoje)) {
@@ -400,7 +547,7 @@ class ColetaService
         return $r;
     }
 
-    private function validarAno(int $ano): void
+    public function validarAno(int $ano): void
     {
         if ($ano < (int) config('dados_gerenciais.ano_minimo') || $ano > Tempo::anoAtual()) {
             throw new InvalidArgumentException('Ano fora do intervalo do PNCP ('.config('dados_gerenciais.ano_minimo').' a '.Tempo::anoAtual().').');

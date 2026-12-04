@@ -22,10 +22,17 @@ use Throwable;
  *
  * LGPD (§7.4): fornecedor pessoa física (ou sem CNPJ válido) não tem nome nem documento
  * gravados — nem nas colunas, nem no payload JSON.
+ *
+ * Mercado (Fase 1.1): a coleta é de uma UF; cada contratação vai para o município de
+ * unidadeOrgao.codigoIbge (só municípios da UF cadastrados em dg_municipios), com o mesmo
+ * filtro de esfera municipal.
  */
 class ColetaLoteService
 {
     private array $contadores = [];
+
+    /** Cache por UF: codigo_ibge => true. */
+    private array $municipiosDaUf = [];
 
     private array $anosAfetados = [];
 
@@ -78,13 +85,29 @@ class ColetaLoteService
             return $this->descartar('sem_numero');
         }
 
-        $orgao = $this->orgao($c['orgaoEntidade'] ?? [], $c['unidadeOrgao'] ?? [], $coleta->codigo_ibge);
-        if ($orgao === false) {
+        if (! $this->esferaAceita($c['orgaoEntidade'] ?? [])) {
             return $this->descartar('fora_da_esfera');
         }
         $ibgeUnidade = (string) ($c['unidadeOrgao']['codigoIbge'] ?? '');
-        if ($ibgeUnidade !== '' && $ibgeUnidade !== $coleta->codigo_ibge) {
-            return $this->descartar('outro_municipio');
+        if ($coleta->modo === 'mercado') {
+            $ufUnidade = strtoupper(trim((string) ($c['unidadeOrgao']['ufSigla'] ?? '')));
+            if ($ufUnidade !== '' && $ufUnidade !== $coleta->uf) {
+                return $this->descartar('outra_uf');
+            }
+            if (! $this->municipioDaUf($ibgeUnidade, (string) $coleta->uf)) {
+                return $this->descartar('municipio_desconhecido');
+            }
+            $ibge = $ibgeUnidade;
+        } else {
+            if ($ibgeUnidade !== '' && $ibgeUnidade !== $coleta->codigo_ibge) {
+                return $this->descartar('outro_municipio');
+            }
+            $ibge = (string) $coleta->codigo_ibge;
+        }
+
+        $orgao = $this->orgao($c['orgaoEntidade'] ?? [], $c['unidadeOrgao'] ?? [], $ibge);
+        if ($orgao === false) {
+            return $this->descartar('fora_da_esfera');
         }
 
         $publicacao = $this->dataHora($c['dataPublicacaoPncp'] ?? null);
@@ -95,7 +118,7 @@ class ColetaLoteService
         $registro->fill([
             'coleta_id' => $coleta->id,
             'orgao_id' => $orgao?->id,
-            'codigo_ibge' => $coleta->codigo_ibge,
+            'codigo_ibge' => $ibge,
             'ano' => $publicacao ? (int) $publicacao->year : $coleta->ano,
             'ano_compra' => $this->int($c['anoCompra'] ?? null),
             'sequencial_compra' => $this->int($c['sequencialCompra'] ?? null),
@@ -286,6 +309,26 @@ class ColetaLoteService
     }
 
     // ── Apoio ───────────────────────────────────────────────────────────────
+
+    private function esferaAceita(array $entidade): bool
+    {
+        $esfera = isset($entidade['esferaId']) ? (string) $entidade['esferaId'] : null;
+        $esferas = (array) config('dados_gerenciais.pncp.esferas', ['M']);
+
+        return $esfera === null || $esfera === '' || ! $esferas || in_array($esfera, $esferas, true);
+    }
+
+    private function municipioDaUf(string $ibge, string $uf): bool
+    {
+        if (! preg_match('/^\d{7}$/', $ibge)) {
+            return false;
+        }
+        if (! isset($this->municipiosDaUf[$uf])) {
+            $this->municipiosDaUf[$uf] = DB::table('dg_municipios')->where('uf', $uf)->pluck('codigo_ibge')->flip()->map(fn () => true)->all();
+        }
+
+        return isset($this->municipiosDaUf[$uf][$ibge]);
+    }
 
     /**
      * Upsert do órgão. false = esfera fora da configuração (descartar o registro).

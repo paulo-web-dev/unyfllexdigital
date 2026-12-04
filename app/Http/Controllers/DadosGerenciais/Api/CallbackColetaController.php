@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\DadosGerenciais\Coleta;
 use App\Services\DadosGerenciais\ColetaLoteService;
 use App\Services\DadosGerenciais\ColetaService;
+use App\Services\DadosGerenciais\FilaService;
 use App\Services\DadosGerenciais\Instalacao;
 use App\Services\DadosGerenciais\N8nService;
 use Illuminate\Http\JsonResponse;
@@ -14,7 +15,9 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Callbacks do workflow n8n "coleta-municipio" (/api/n8n/dados/*).
+ * Callbacks dos workflows n8n "coleta-municipio" e "coleta-uf" (/api/n8n/dados/*).
+ * Todos aceitam "pncp_429": quantas respostas HTTP 429 o PNCP deu desde o último callback
+ * (Fase 1.1: alimenta a redução automática da concorrência da fila).
  * Respostas: 401/503 segredo · 404 coleta inexistente · 409 coleta que não está mais ativa
  * (cancelada, concluída ou substituída por retomada — o n8n deve parar) · 422 payload inválido ·
  * 500 falha ao gravar (o n8n tenta de novo; os upserts são idempotentes).
@@ -55,7 +58,34 @@ class CallbackColetaController extends Controller
             return $this->resposta(500, 'Falha ao gravar o lote: '.mb_substr($e->getMessage(), 0, 300));
         }
 
+        $this->registrar429($request, $coleta);
+
         return response()->json(['ok' => true, 'coleta_id' => $coleta->id, 'tipo' => $tipo, 'recebidos' => count($lista)] + $r);
+    }
+
+    /** POST /coletas/{coleta}/recalcular — mercado: recalcula um bloco de municípios; repetir até restantes = 0. */
+    public function recalcular(Request $request, int $coleta): JsonResponse
+    {
+        if ($erro = $this->barrar($request)) {
+            return $erro;
+        }
+        $request->merge(['coleta_id' => $coleta]);
+        [$registro, $erro] = $this->coletaAtiva($request);
+        if ($erro) {
+            return $erro;
+        }
+        if (! $registro->mercado()) {
+            return $this->resposta(422, 'Só a coleta de mercado tem a etapa de recálculo.');
+        }
+        $this->registrar429($request, $registro);
+
+        try {
+            return response()->json(['ok' => true, 'coleta_id' => $registro->id] + $this->coletas->recalcularMercado($registro));
+        } catch (Throwable $e) {
+            Log::error('[dados] recálculo da coleta '.$coleta.': '.$e->getMessage());
+
+            return $this->resposta(500, 'Falha ao recalcular: '.mb_substr($e->getMessage(), 0, 300));
+        }
     }
 
     /** GET /coletas/{coleta}/orgaos?execucao_id= */
@@ -97,6 +127,8 @@ class CallbackColetaController extends Controller
             return $erro;
         }
 
+        $this->registrar429($request, $coleta);
+
         try {
             $this->coletas->concluir($coleta, (array) $request->input('resumo', []));
         } catch (Throwable $e) {
@@ -122,6 +154,7 @@ class CallbackColetaController extends Controller
         }
 
         $mensagem = trim((string) $request->input('mensagem', '')) ?: 'Erro não informado pelo n8n.';
+        $this->registrar429($request, $coleta);
         $cursor = $request->input('cursor');
         $this->coletas->falhar($coleta, $mensagem, is_array($cursor) ? $cursor : null);
 
@@ -129,6 +162,14 @@ class CallbackColetaController extends Controller
     }
 
     // ── Apoio ───────────────────────────────────────────────────────────────
+
+    private function registrar429(Request $request, Coleta $coleta): void
+    {
+        $n = (int) $request->input('pncp_429', 0);
+        if ($n > 0 && Instalacao::fase11()) {
+            app(FilaService::class)->registrar429($coleta, min($n, 1000));
+        }
+    }
 
     private function barrar(Request $request): ?JsonResponse
     {

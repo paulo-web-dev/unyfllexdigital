@@ -13,7 +13,8 @@ use Throwable;
  * Importa municípios da API de localidades do IBGE e faz upsert em dg_municipios por codigo_ibge.
  *   php artisan dados:importar-municipios PR SC
  *   php artisan dados:importar-municipios PR --dry-run
- * Atualiza só nome e UF. Nunca mexe em cliente, cliente_desde, observacoes nem ultima_coleta_em.
+ * Atualiza nome, UF e (com o 003_fase1_1.sql) meso e microrregião. Nunca mexe em cliente,
+ * cliente_desde, observacoes nem ultima_coleta_em.
  * Grava uma linha em dg_execucoes (tipo import).
  */
 class ImportarMunicipios extends Command
@@ -91,7 +92,9 @@ class ImportarMunicipios extends Command
             throw new \RuntimeException("O IBGE não devolveu municípios para {$uf}. Confira a sigla.");
         }
 
-        $existentes = DB::table('dg_municipios')->where('uf', $uf)->pluck('nome', 'codigo_ibge')->all();
+        $regioes = Instalacao::coluna('dg_municipios', 'mesorregiao_id');
+        $existentes = DB::table('dg_municipios')->where('uf', $uf)->get()->keyBy('codigo_ibge')
+            ->map(fn ($m) => $regioes ? [$m->nome, $m->mesorregiao_id, $m->mesorregiao, $m->microrregiao_id, $m->microrregiao] : [$m->nome])->all();
         $t = ['recebidos' => count($lista), 'novos' => 0, 'atualizados' => 0, 'iguais' => 0];
         $agora = now();
 
@@ -101,11 +104,22 @@ class ImportarMunicipios extends Command
             if (! preg_match('/^\d{7}$/', $codigo) || $nome === '') {
                 continue;
             }
+            $micro = is_array($m['microrregiao'] ?? null) ? $m['microrregiao'] : [];
+            $meso = is_array($micro['mesorregiao'] ?? null) ? $micro['mesorregiao'] : [];
+            $linha = ['codigo_ibge' => $codigo, 'nome' => mb_substr($nome, 0, 120), 'uf' => $uf, 'created_at' => $agora, 'updated_at' => $agora];
+            $novo = [$linha['nome']];
+            if ($regioes) {
+                $linha += [
+                    'mesorregiao_id' => isset($meso['id']) ? (int) $meso['id'] : null, 'mesorregiao' => isset($meso['nome']) ? mb_substr((string) $meso['nome'], 0, 120) : null,
+                    'microrregiao_id' => isset($micro['id']) ? (int) $micro['id'] : null, 'microrregiao' => isset($micro['nome']) ? mb_substr((string) $micro['nome'], 0, 120) : null,
+                ];
+                $novo = [$linha['nome'], $linha['mesorregiao_id'], $linha['mesorregiao'], $linha['microrregiao_id'], $linha['microrregiao']];
+            }
 
             if (! array_key_exists($codigo, $existentes)) {
                 // Pode existir com outra UF (não deveria): o upsert abaixo corrige.
                 $t['novos']++;
-            } elseif ($existentes[$codigo] !== $nome) {
+            } elseif (array_map(fn ($v) => $v === null ? null : (string) $v, $existentes[$codigo]) !== array_map(fn ($v) => $v === null ? null : (string) $v, $novo)) {
                 $t['atualizados']++;
             } else {
                 $t['iguais']++;
@@ -115,9 +129,9 @@ class ImportarMunicipios extends Command
 
             if (! $seco) {
                 DB::table('dg_municipios')->upsert(
-                    [['codigo_ibge' => $codigo, 'nome' => mb_substr($nome, 0, 120), 'uf' => $uf, 'created_at' => $agora, 'updated_at' => $agora]],
+                    [$linha],
                     ['codigo_ibge'],
-                    ['nome', 'uf', 'updated_at']
+                    array_merge(['nome', 'uf', 'updated_at'], $regioes ? ['mesorregiao_id', 'mesorregiao', 'microrregiao_id', 'microrregiao'] : [])
                 );
             }
         }

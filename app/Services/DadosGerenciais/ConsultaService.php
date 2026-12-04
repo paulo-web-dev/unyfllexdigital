@@ -30,6 +30,9 @@ class ConsultaService
     {
         $q = $this->queryMunicipios($f, $ano)
             ->select('m.*', 'r.total_contratado', 'r.total_capacitacao', 'r.total_unyflex', 'r.total_unyflex_capacitacao', 'r.qtd_capacitacao', 'r.id as resumo_id');
+        if (Instalacao::coluna('dg_resumos_municipio_ano', 'cobertura')) {
+            $q->addSelect('r.cobertura');
+        }
 
         $ordem = $f['ordem'] ?? 'nome';
         match ($ordem) {
@@ -49,7 +52,7 @@ class ConsultaService
             COALESCE(SUM(r.total_capacitacao), 0) as total_capacitacao,
             COALESCE(SUM(r.total_unyflex_capacitacao), 0) as total_unyflex_capacitacao,
             COALESCE(SUM(r.total_contratado), 0) as total_contratado
-        ')->first();
+        '.(Instalacao::coluna('dg_resumos_municipio_ano', 'cobertura') ? ", COALESCE(SUM(CASE WHEN r.cobertura = 'mercado' THEN 1 ELSE 0 END), 0) as parciais" : ''))->first();
     }
 
     private function queryMunicipios(array $f, int $ano)

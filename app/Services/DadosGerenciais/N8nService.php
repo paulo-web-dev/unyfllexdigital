@@ -25,6 +25,12 @@ class N8nService
         return (string) config('dados_gerenciais.n8n.webhook_coleta', '');
     }
 
+    /** Webhook do workflow coleta-uf (coleta de mercado por UF, Fase 1.1). */
+    public function webhookColetaUf(): string
+    {
+        return (string) config('dados_gerenciais.n8n.webhook_coleta_uf', '');
+    }
+
     /** URL pública base dos callbacks (sem barra final). */
     public function callbackBase(): string
     {
@@ -40,7 +46,7 @@ class N8nService
     public function disparar(string $webhook, array $payload): array
     {
         if ($webhook === '') {
-            throw new RuntimeException('Webhook do n8n não configurado (DADOS_N8N_WEBHOOK_COLETA).');
+            throw new RuntimeException('Webhook do n8n não configurado (DADOS_N8N_WEBHOOK_COLETA / DADOS_N8N_WEBHOOK_COLETA_UF).');
         }
         if ($this->segredo() === '') {
             throw new RuntimeException('Segredo do n8n não configurado (DADOS_N8N_SECRET).');

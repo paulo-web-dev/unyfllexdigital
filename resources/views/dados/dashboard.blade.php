@@ -60,7 +60,8 @@
                     <div class="dg-kpi__icon"><i data-lucide="graduation-cap"></i></div>
                     <div class="dg-kpi__label">Contratado em capacitação</div>
                     <div class="dg-kpi__value" title="{{ F::moeda($cap) }}">{{ F::moedaCurta($cap) }}</div>
-                    <div class="dg-kpi__hint">{{ F::numero($k['qtd_capacitacao'] ?? 0) }} contratações · total geral {{ F::moedaCurta($k['total_contratado'] ?? 0) }}</div>
+                    <div class="dg-kpi__hint">{{ F::numero($k['qtd_capacitacao'] ?? 0) }} contratações · total geral {{ F::moedaCurta($k['total_contratado'] ?? 0) }}@if (($k['municipios_parciais'] ?? 0) > 0)<span data-dg-parcial title="Municípios só com a coleta de mercado (dispensa e inexigibilidade, sem contratos)">*</span>@endif</div>
+                    @if (($k['municipios_parciais'] ?? 0) > 0)<div class="dg-kpi__hint" data-dg-parciais>* {{ F::numero($k['municipios_parciais']) }} município(s) só com dados de mercado: total contratado parcial</div>@endif
                 </div>
             </div>
             <div class="col-sm-6 col-xl-3">
@@ -129,7 +130,10 @@
                                 @foreach ($coletas as $c)
                                     <tr>
                                         <td>
-                                            @if ($dgUsuario->podeEditar())
+                                            @if (($c->modo ?? null) === 'mercado')
+                                                @php $rotMercado = 'Mercado '.$c->uf.' · '.(\App\Models\DadosGerenciais\Coleta::MESES[(int) $c->mes] ?? $c->mes); @endphp
+                                                @if ($dgUsuario->podeEditar())<a href="{{ route('dg.coletas.show', $c->id) }}" class="dg-row-link">{{ $rotMercado }}</a>@else<strong>{{ $rotMercado }}</strong>@endif
+                                            @elseif ($dgUsuario->podeEditar())
                                                 <a href="{{ route('dg.coletas.show', $c->id) }}" class="dg-row-link">{{ $c->municipio_nome ?? $c->codigo_ibge }}</a>
                                             @else
                                                 <a href="{{ route('dg.municipios.show', ['municipio' => $c->codigo_ibge, 'ano' => $c->ano]) }}" class="dg-row-link">{{ $c->municipio_nome ?? $c->codigo_ibge }}</a>

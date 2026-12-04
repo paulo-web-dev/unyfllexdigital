@@ -1,7 +1,7 @@
 @php use App\Services\DadosGerenciais\Formatador as F; @endphp
 <div class="row g-3 mb-3">
     <div class="col-sm-6 col-xl">
-        <div class="dg-card dg-kpi"><div class="dg-kpi__icon"><i data-lucide="landmark"></i></div><div class="dg-kpi__label">Total contratado</div>
+        <div class="dg-card dg-kpi"><div class="dg-kpi__icon"><i data-lucide="landmark"></i></div><div class="dg-kpi__label">Total contratado @if (($resumo->cobertura ?? null) === 'mercado')<span class="dg-badge dg-badge--warning" title="Só dispensa e inexigibilidade (coleta de mercado)">parcial</span>@endif</div>
             <div class="dg-kpi__value" title="{{ F::moeda($resumo->total_contratado ?? 0) }}">{{ F::moedaCurta($resumo->total_contratado ?? 0) }}</div>
             <div class="dg-kpi__hint">{{ F::numero($resumo->qtd_contratacoes ?? 0) }} contratações · {{ F::numero($resumo->qtd_contratos_avulsos ?? 0) }} contratos avulsos</div></div>
     </div>
@@ -68,7 +68,7 @@
                             @foreach ($historico->sortByDesc('ano') as $h)
                                 <tr>
                                     <td><a href="{{ route('dg.municipios.show', ['municipio' => $municipio->codigo_ibge, 'ano' => $h->ano]) }}" class="dg-row-link">{{ $h->ano }}</a></td>
-                                    <td class="text-end dg-num">{{ F::moedaCurta($h->total_contratado) }}</td>
+                                    <td class="text-end dg-num">{{ F::moedaCurta($h->total_contratado) }}@if (($h->cobertura ?? null) === 'mercado')<span class="dg-muted" title="Só coleta de mercado: parcial">*</span>@endif</td>
                                     <td class="text-end dg-num">{{ F::moedaCurta($h->total_capacitacao) }}</td>
                                     <td class="text-end dg-num">{{ F::moedaCurta($h->total_unyflex_capacitacao) }}</td>
                                     <td class="text-end dg-num">{{ F::percentual((float) $h->total_unyflex_capacitacao, (float) $h->total_capacitacao) }}</td>

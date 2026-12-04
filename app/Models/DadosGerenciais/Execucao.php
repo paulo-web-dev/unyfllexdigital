@@ -10,10 +10,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Execucao extends Model
 {
-    public const TIPOS = ['n8n', 'ia', 'pncp', 'import', 'classificacao'];
+    public const TIPOS = ['n8n', 'ia', 'pncp', 'import', 'classificacao', 'fila'];
 
     public const TIPOS_ROTULOS = [
-        'n8n' => 'n8n', 'ia' => 'IA', 'pncp' => 'PNCP', 'import' => 'Importação', 'classificacao' => 'Classificação',
+        'n8n' => 'n8n', 'ia' => 'IA', 'pncp' => 'PNCP', 'import' => 'Importação', 'classificacao' => 'Classificação', 'fila' => 'Fila de coletas',
     ];
 
     public const RODANDO = 'rodando';
@@ -68,6 +68,9 @@ class Execucao extends Model
     {
         if ($this->referencia_tipo === 'coleta' && $this->referencia_id) {
             return route('dg.coletas.show', $this->referencia_id);
+        }
+        if ($this->referencia_tipo === 'lote' && $this->referencia_id) {
+            return route('dg.coletas.lotes.show', $this->referencia_id);
         }
 
         return null;

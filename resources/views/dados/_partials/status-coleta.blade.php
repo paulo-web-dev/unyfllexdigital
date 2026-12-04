@@ -8,7 +8,10 @@
         $st === 'pendente' => ['info', 'clock', 'Pendente'],
         $st === 'em_andamento' => ['brand dg-badge--running', 'loader', 'Em andamento'],
         $st === 'concluida' => ['success', 'check-circle-2', 'Concluída'],
+        $st === 'erro' && ! empty($c->proxima_tentativa_em) => ['warning', 'rotate-cw', 'Erro · reenvio agendado'],
         $st === 'erro' => ['danger', 'x-circle', 'Erro'],
+        $st === 'falhou' => ['danger', 'x-octagon', 'Falhou'],
+        $st === 'cancelada' => ['neutral', 'ban', 'Cancelada'],
         default => ['neutral', 'circle', ucfirst((string) $st)],
     };
 @endphp

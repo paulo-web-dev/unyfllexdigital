@@ -92,6 +92,14 @@ $dgRotas->group(function () {
             Route::get('/coletas', [$d.'ColetaController', 'index'])->name('coletas.index');
             Route::post('/coletas', [$d.'ColetaController', 'store'])->name('coletas.store');
             Route::post('/coletas/clientes', [$d.'ColetaController', 'clientes'])->name('coletas.clientes');
+            Route::get('/coletas/lotes/novo', [$d.'LoteController', 'previa'])->name('coletas.lotes.previa');
+            Route::post('/coletas/lotes', [$d.'LoteController', 'store'])->name('coletas.lotes.store');
+            Route::get('/coletas/lotes/{lote}', [$d.'LoteController', 'show'])->name('coletas.lotes.show')->whereNumber('lote');
+            Route::post('/coletas/lotes/{lote}/pausar', [$d.'LoteController', 'pausar'])->name('coletas.lotes.pausar')->whereNumber('lote');
+            Route::post('/coletas/lotes/{lote}/retomar', [$d.'LoteController', 'retomar'])->name('coletas.lotes.retomar')->whereNumber('lote');
+            Route::post('/coletas/lotes/{lote}/cancelar', [$d.'LoteController', 'cancelar'])->name('coletas.lotes.cancelar')->whereNumber('lote');
+            Route::post('/coletas/lotes/{lote}/reenviar', [$d.'LoteController', 'reenviar'])->name('coletas.lotes.reenviar')->whereNumber('lote');
+            Route::post('/coletas/fila/restaurar', [$d.'LoteController', 'restaurarConcorrencia'])->name('coletas.fila.restaurar');
             Route::get('/coletas/{coleta}', [$d.'ColetaController', 'show'])->name('coletas.show')->whereNumber('coleta');
             Route::post('/coletas/{coleta}/retomar', [$d.'ColetaController', 'retomar'])->name('coletas.retomar')->whereNumber('coleta');
             Route::post('/coletas/{coleta}/reprocessar', [$d.'ColetaController', 'reprocessar'])->name('coletas.reprocessar')->whereNumber('coleta');

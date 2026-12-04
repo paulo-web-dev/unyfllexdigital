@@ -22,6 +22,8 @@ return [
     'n8n' => [
         // Webhook do workflow docs/dados-gerenciais/n8n/coleta-municipio.json
         'webhook_coleta' => env('DADOS_N8N_WEBHOOK_COLETA', ''),
+        // Webhook do workflow docs/dados-gerenciais/n8n/coleta-uf.json (coleta de mercado por UF).
+        'webhook_coleta_uf' => env('DADOS_N8N_WEBHOOK_COLETA_UF', ''),
         // Valor do header X-Webhook-Secret (ida e volta). Vazio = tudo bloqueado.
         'secret' => env('DADOS_N8N_SECRET', ''),
         // Base pública que o n8n consegue alcançar (local: URL de túnel). Vazio = APP_URL.
@@ -96,6 +98,49 @@ return [
     'ibge' => [
         'url_municipios' => 'https://servicodados.ibge.gov.br/api/v1/localidades/estados/{uf}/municipios',
         'timeout' => 30,
+    ],
+
+    // Fila das coletas em lote (Fase 1.1). O dados:fila (agendador, a cada minuto) e os callbacks
+    // do n8n preenchem as vagas; a concorrência é GLOBAL (todos os lotes juntos).
+    'fila' => [
+        'concorrencia' => (int) env('DADOS_COLETA_CONCORRENCIA', 2),
+        'concorrencia_maxima' => 3,
+        // 429 do PNCP: N respostas na janela → concorrência cai para 1; volta sozinha depois de
+        // X minutos sem nenhum 429 (também há o botão "Voltar para N").
+        'limite_429' => (int) env('DADOS_COLETA_429_LIMITE', 3),
+        'janela_429_minutos' => (int) env('DADOS_COLETA_429_JANELA_MIN', 10),
+        'volta_429_minutos' => (int) env('DADOS_COLETA_429_VOLTA_MIN', 120),
+        // Reenvio automático das coletas de lote com erro (a partir do cursor): intervalo antes de
+        // cada tentativa. Depois da última, a coleta fica "falhou" e a fila segue.
+        'reenvio_minutos' => array_values(array_filter(array_map('intval', explode(',', (string) env('DADOS_COLETA_REENVIO_MIN', '15,60,180'))))),
+        // Estimativa do tempo de uma coleta antes de o lote ter coletas concluídas (segundos).
+        'estimativa_municipio_segundos' => 3600,
+        // Janela diária (horário de Brasília, "HH:MM-HH:MM"; vazio desliga) em que a fila NÃO despacha
+        // partes novas — as que estão rodando continuam. Padrão: 05:30–08:00, porque as buscas
+        // recorrentes do Fornecedores consultam o PNCP às 6h.
+        'pausa' => (string) env('DADOS_COLETA_PAUSA', '05:30-08:00'),
+        // Tela do lote: aviso se o dados:fila (agendador) não completou uma volta há mais que isto.
+        'alerta_sem_volta_minutos' => (int) env('DADOS_FILA_ALERTA_MIN', 5),
+    ],
+
+    // Espaço em disco (DiscoService): criar/retomar lote e despachar parte nova exigem espaço livre
+    // acima dos DOIS mínimos. O caminho precisa estar no mesmo disco do datadir do MySQL.
+    'disco' => [
+        'verificar' => filter_var(env('DADOS_DISCO_VERIFICAR', true), FILTER_VALIDATE_BOOL),
+        'caminho' => env('DADOS_DISCO_CAMINHO') ?: null,
+        'minimo_percentual' => (float) env('DADOS_DISCO_MIN_PCT', 15),
+        'minimo_gb' => (float) env('DADOS_DISCO_MIN_GB', 5),
+    ],
+
+    // Coleta de mercado por UF (modo "mercado"): só dispensa e inexigibilidade, mês a mês, sem contratos.
+    'mercado' => [
+        'modalidades' => [8, 9],
+        // /v1/contratacoes/publicacao: o tempo da página não depende do tamanho (~36 s com 10 ou 50).
+        'tamanho_pagina' => 50,
+        // Estimativa de uma parte (um mês de uma UF), medida em 03/12/2026: ~2,5 h.
+        'segundos_por_parte' => 9000,
+        // Recálculo no fim de cada parte: tempo máximo por chamada do n8n (o n8n repete até zerar).
+        'recalculo_segundos_por_chamada' => 25,
     ],
 
     // Coleta "em_andamento" sem lote há mais que isto aparece como travada.

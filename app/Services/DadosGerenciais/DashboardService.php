@@ -50,7 +50,7 @@ class DashboardService
             COALESCE(SUM(r.total_unyflex_capacitacao), 0) as total_unyflex_capacitacao,
             COALESCE(SUM(r.qtd_capacitacao), 0) as qtd_capacitacao,
             COALESCE(SUM(CASE WHEN r.total_unyflex_capacitacao > 0 THEN 1 ELSE 0 END), 0) as municipios_com_unyflex
-        ')->first();
+        '.(Instalacao::coluna('dg_resumos_municipio_ano', 'cobertura') ? ", COALESCE(SUM(CASE WHEN r.cobertura = 'mercado' THEN 1 ELSE 0 END), 0) as municipios_parciais" : ''))->first();
 
         $base['kpis'] = (array) $k;
         $base['anos'] = DB::table('dg_resumos_municipio_ano')->distinct()->orderByDesc('ano')->pluck('ano')->map(fn ($a) => (int) $a)->all();

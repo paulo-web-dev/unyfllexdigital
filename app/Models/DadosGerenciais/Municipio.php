@@ -12,7 +12,11 @@ class Municipio extends Model
 {
     protected $table = 'dg_municipios';
 
-    protected $fillable = ['codigo_ibge', 'nome', 'uf', 'cliente', 'cliente_desde', 'observacoes', 'ultima_coleta_em'];
+    protected $fillable = [
+        'codigo_ibge', 'nome', 'uf', 'cliente', 'cliente_desde', 'observacoes', 'ultima_coleta_em',
+        // Fase 1.1: regiões do IBGE (dados:importar-municipios)
+        'mesorregiao_id', 'mesorregiao', 'microrregiao_id', 'microrregiao',
+    ];
 
     protected $casts = [
         'cliente' => 'boolean',

@@ -19,7 +19,7 @@
     @else
         <div class="row g-3 mb-3">
             <div class="col-sm-6 col-xl-3"><div class="dg-card dg-kpi"><div class="dg-kpi__label">Municípios no filtro</div><div class="dg-kpi__value">{{ F::numero($totais->municipios) }}</div><div class="dg-kpi__hint">{{ F::numero($totais->coletados) }} com {{ $ano }} coletado</div></div></div>
-            <div class="col-sm-6 col-xl-3"><div class="dg-card dg-kpi"><div class="dg-kpi__label">Total contratado</div><div class="dg-kpi__value" title="{{ F::moeda($totais->total_contratado) }}">{{ F::moedaCurta($totais->total_contratado) }}</div><div class="dg-kpi__hint">todas as categorias</div></div></div>
+            <div class="col-sm-6 col-xl-3"><div class="dg-card dg-kpi"><div class="dg-kpi__label">Total contratado</div><div class="dg-kpi__value" title="{{ F::moeda($totais->total_contratado) }}">{{ F::moedaCurta($totais->total_contratado) }}</div><div class="dg-kpi__hint">todas as categorias @if (($totais->parciais ?? 0) > 0)· {{ F::numero($totais->parciais) }} parcial(is) (só mercado)@endif</div></div></div>
             <div class="col-sm-6 col-xl-3"><div class="dg-card dg-kpi"><div class="dg-kpi__label">Capacitação</div><div class="dg-kpi__value" title="{{ F::moeda($totais->total_capacitacao) }}">{{ F::moedaCurta($totais->total_capacitacao) }}</div><div class="dg-kpi__hint">valor contratado</div></div></div>
             <div class="col-sm-6 col-xl-3"><div class="dg-card dg-kpi dg-kpi--dark"><div class="dg-kpi__label">Unyflex na capacitação</div><div class="dg-kpi__value" title="{{ F::moeda($totais->total_unyflex_capacitacao) }}">{{ F::moedaCurta($totais->total_unyflex_capacitacao) }}</div><div class="dg-kpi__hint">{{ F::percentual((float) $totais->total_unyflex_capacitacao, (float) $totais->total_capacitacao) }} de participação</div></div></div>
         </div>
@@ -102,7 +102,7 @@
                                 </td>
                                 <td>@if ($m->cliente)<span class="dg-badge dg-badge--brand"><i data-lucide="star"></i> Cliente</span>@else<span class="dg-muted small">—</span>@endif</td>
                                 @if ($m->resumo_id)
-                                    <td class="text-end dg-num">{{ F::moeda($m->total_contratado) }}</td>
+                                    <td class="text-end dg-num">{{ F::moeda($m->total_contratado) }}@if (($m->cobertura ?? null) === 'mercado')<span class="dg-badge dg-badge--warning ms-1" data-dg-parcial title="Só a coleta de mercado da UF (dispensa e inexigibilidade, sem contratos): total contratado parcial">parcial</span>@endif</td>
                                     <td class="text-end dg-num">{{ F::moeda($m->total_capacitacao) }}</td>
                                     <td class="text-end dg-num">{{ F::moeda($m->total_unyflex_capacitacao) }}</td>
                                     <td class="text-end dg-num">{{ F::percentual((float) $m->total_unyflex_capacitacao, (float) $m->total_capacitacao) }}</td>

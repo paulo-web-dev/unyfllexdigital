@@ -20,6 +20,13 @@ class Kernel extends ConsoleKernel
             ->when(fn () => intdiv(time(), 60) % 50 === 0)
             ->withoutOverlapping(30)
             ->runInBackground();
+
+        // Dados Gerenciais: fila das coletas em lote (reenvios, travadas, 429, vagas). A trava
+        // do withoutOverlapping expira em 10 min caso uma volta morra no meio.
+        $schedule->command('dados:fila --silencioso')
+            ->everyMinute()
+            ->withoutOverlapping(10)
+            ->runInBackground();
     }
 
     /**

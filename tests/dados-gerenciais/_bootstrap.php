@@ -97,10 +97,10 @@ function secao($t)
     echo "== {$t}\n";
 }
 
-function dg_schema(): void
+function dg_schema(array $arquivos = ['001_fase0.sql', '002_fase1.sql']): void
 {
     global $root;
-    foreach (['001_fase0.sql', '002_fase1.sql'] as $a) {
+    foreach ($arquivos as $a) {
         DB::unprepared(file_get_contents($root.'/database/dados-gerenciais/'.$a));
     }
     App\Services\DadosGerenciais\Instalacao::limpar();

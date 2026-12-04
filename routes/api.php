@@ -85,6 +85,7 @@ Route::prefix('n8n/dados')->name('api.dg.')
     $c = \App\Http\Controllers\DadosGerenciais\Api\CallbackColetaController::class;
     Route::post('/lote', [$c, 'lote'])->name('lote');
     Route::get('/coletas/{coleta}/orgaos', [$c, 'orgaos'])->name('orgaos')->whereNumber('coleta');
+    Route::post('/coletas/{coleta}/recalcular', [$c, 'recalcular'])->name('recalcular')->whereNumber('coleta');
     Route::post('/concluida', [$c, 'concluida'])->name('concluida');
     Route::post('/erro', [$c, 'erro'])->name('erro');
 });

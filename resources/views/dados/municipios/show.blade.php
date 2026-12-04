@@ -101,6 +101,10 @@
             @endif
         </div>
 
+        @if ($resumo && ($resumo->cobertura ?? null) === 'mercado')
+            <div class="dg-alert dg-alert--warning" data-dg-parcial><i data-lucide="alert-triangle"></i><div><strong>Dados parciais em {{ $ano }}:</strong> só a coleta de mercado da UF (dispensa e inexigibilidade, sem contratos e sem as outras modalidades). O <strong>total contratado é parcial</strong>; capacitação e Unyflex também podem estar incompletos. {{ $podeEditar ? 'Faça uma coleta completa do município para os números completos.' : 'Peça a um gestor uma coleta completa.' }}</div></div>
+        @endif
+
         @unless ($resumo)
             <div class="dg-alert dg-alert--info"><i data-lucide="info"></i><div><strong>{{ $ano }} ainda não foi coletado para {{ $municipio->nome }}.</strong> {{ $podeEditar ? 'Use "Coletar '.$ano.'" acima.' : 'Peça a um gestor para coletar.' }}</div></div>
         @endunless

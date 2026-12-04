@@ -1,0 +1,278 @@
+{
+  "name": "Dados Gerenciais · Coleta de mercado por UF",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "dados/coleta-uf",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "dgu-webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "dados-coleta-uf",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURAR",
+          "name": "Dados Gerenciais · X-Webhook-Secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Recebe o payload do Laravel (ColetaService::payloadMercado) e monta o estado da máquina de passos.\n// Uma coleta de mercado = UMA UF + UM mês, modalidades 8 (dispensa) e 9 (inexigibilidade), sem contratos.\n// Retomada: \"cursor\" é o último ponto CONFIRMADO pelo Laravel; o passo seguinte começa depois dele.\nconst entrada = $input.first().json;\nconst b = entrada.body ?? entrada;\n\nif (!b.coleta_id || !b.uf || !Array.isArray(b.meses) || !Array.isArray(b.modalidades) || !b.callbacks || !b.callbacks.recalcular) {\n  throw new Error('Payload inválido: esperado coleta_id, uf, meses, modalidades e callbacks (com recalcular).');\n}\n\n// ── Função comum (repetida nos dois nós de código) ────────────────────────\nfunction avancarContratacoes(e, a) {\n  if (a.total_paginas && a.pagina < a.total_paginas) {\n    return { etapa: 'contratacoes', mes_idx: a.mes_idx, modalidade_idx: a.modalidade_idx, pagina: a.pagina + 1 };\n  }\n  let mi = a.mes_idx;\n  let mo = a.modalidade_idx + 1;\n  if (mo >= e.modalidades.length) { mo = 0; mi++; }\n  if (mi >= e.meses.length) return { etapa: 'recalculo' };\n  return { etapa: 'contratacoes', mes_idx: mi, modalidade_idx: mo, pagina: 1 };\n}\n\nconst estado = {\n  coleta_id: b.coleta_id,\n  execucao_id: b.execucao_id ?? null,\n  uf: String(b.uf).toUpperCase(),\n  ano: Number(b.ano),\n  mes: Number(b.mes),\n  meses: b.meses,                                   // [{inicio: 'AAAAMMDD', fim: 'AAAAMMDD'}] (um mês)\n  modalidades: b.modalidades.map(Number),           // [8, 9]\n  esferas: Array.isArray(b.esferas) && b.esferas.length ? b.esferas.map(String) : ['M'],\n  tam_contratacoes: Math.min(50, Math.max(10, Number(b.tamanho_pagina_contratacoes) || 50)),\n  pausa_ms: Math.max(0, Number(b.pausa_ms) || 250),\n  pncp: b.pncp || { consulta: 'https://pncp.gov.br/api/consulta/v1', pncp: 'https://pncp.gov.br/api/pncp/v1' },\n  callbacks: b.callbacks,\n  lotes: 0,\n  recalculos: 0,\n  pncp_429: 0,          // respostas 429 do PNCP ainda não informadas ao Laravel (vão no próximo callback)\n  pos: { etapa: 'contratacoes', mes_idx: 0, modalidade_idx: 0, pagina: 1 },\n};\nif (!estado.meses.length) estado.pos = { etapa: 'recalculo' };\n\nconst c = b.cursor;\nif (c && c.etapa === 'contratacoes' && c.modalidade_idx !== undefined && c.modalidade_idx !== null) {\n  estado.pos = avancarContratacoes(estado, {\n    mes_idx: Number(c.mes_idx || 0), modalidade_idx: Number(c.modalidade_idx),\n    pagina: Number(c.pagina || 1), total_paginas: Number(c.total_paginas || 0),\n  });\n} else if (c && c.etapa === 'recalculo') {\n  estado.pos = { etapa: 'recalculo' };\n}\n\nreturn [{ json: { estado, fim: estado.pos.etapa === 'fim' } }];\n"
+      },
+      "id": "dgu-preparar",
+      "name": "Preparar estado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "dg-cond-fim",
+              "leftValue": "={{ $json.fim }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "dgu-terminou",
+      "name": "Terminou?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Executa UM passo da coleta de mercado e devolve o estado com a próxima posição:\n//   contratacoes → 1 página de /v1/contratacoes/publicacao por UF (sem codigoMunicipioIbge), mês × modalidade (8, 9) × página,\n//                  com itens e resultados (só itens com temResultado = true) → POST /lote (tipo=contratacoes)\n//                  O Laravel distribui cada contratação pelo município de unidadeOrgao.codigoIbge.\n//   recalculo    → POST /coletas/{id}/recalcular (classificação + valores + resumo de um bloco de municípios);\n//                  repete até \"restantes\" = 0 e então termina (o nó seguinte avisa a conclusão).\n// Medido na API em 03/12/2026: ~36 s por página da listagem (o tamanho não muda o tempo: usa 50), ~0,9 s de\n// itens + resultados por contratação. Um mês de PR: ~3.000 dispensas (60–73 páginas) e ~1.900 inexigibilidades.\n// Órgãos fora da esfera municipal (estaduais/federais) não têm os itens buscados: o Laravel os descarta.\n// LGPD: dados de fornecedor pessoa física/estrangeiro são removidos antes do envio (o Laravel também remove).\n// 429: cada resposta HTTP 429 do PNCP é contada em estado.pncp_429 e informada no callback seguinte (campo pncp_429).\n\nconst TENTATIVAS = 3;\nconst helpers = this.helpers;\nconst e = JSON.parse(JSON.stringify($input.first().json.estado));\nconst segredo = $('Webhook').first().json.headers['x-webhook-secret'];\nconst dormir = (ms) => new Promise((r) => setTimeout(r, ms));\nconst lista = (x) => (Array.isArray(x) ? x : (x && Array.isArray(x.data) ? x.data : []));\n\n// ── Função comum (repetida nos dois nós de código) ────────────────────────\nfunction avancarContratacoes(e, a) {\n  if (a.total_paginas && a.pagina < a.total_paginas) {\n    return { etapa: 'contratacoes', mes_idx: a.mes_idx, modalidade_idx: a.modalidade_idx, pagina: a.pagina + 1 };\n  }\n  let mi = a.mes_idx;\n  let mo = a.modalidade_idx + 1;\n  if (mo >= e.modalidades.length) { mo = 0; mi++; }\n  if (mi >= e.meses.length) return { etapa: 'recalculo' };\n  return { etapa: 'contratacoes', mes_idx: mi, modalidade_idx: mo, pagina: 1 };\n}\n\nasync function getJson(url, qs, timeout = 60000) {\n  let ultimo;\n  for (let t = 1; t <= TENTATIVAS; t++) {\n    try {\n      const resp = await helpers.httpRequest({\n        method: 'GET', url, qs, json: true, timeout,\n        returnFullResponse: true, ignoreHttpStatusErrors: true,\n        headers: { accept: 'application/json' },\n      });\n      const s = Number(resp.statusCode);\n      await dormir(e.pausa_ms);\n      if (s === 204) return null;\n      if (s >= 200 && s < 300) return resp.body || null;\n      if (s === 429) e.pncp_429 = (Number(e.pncp_429) || 0) + 1;\n      if (s === 429 || s >= 500) throw new Error(`PNCP HTTP ${s} em ${url}`);\n      const erro = new Error(`PNCP respondeu HTTP ${s} em ${url}: ${JSON.stringify(resp.body).slice(0, 300)}`);\n      erro.definitivo = true;\n      throw erro;\n    } catch (err) {\n      if (err.definitivo) throw err;\n      ultimo = err;\n      if (t < TENTATIVAS) await dormir(2000 * t * t);   // backoff: 2 s, 8 s\n    }\n  }\n  throw new Error(`PNCP falhou ${TENTATIVAS}x em ${url}: ${ultimo && ultimo.message}`);\n}\n\nasync function laravel(method, url, body, qs) {\n  let ultimo;\n  for (let t = 1; t <= TENTATIVAS; t++) {\n    try {\n      const resp = await helpers.httpRequest({\n        method, url, qs, body, json: true, timeout: 120000,\n        returnFullResponse: true, ignoreHttpStatusErrors: true,\n        headers: { 'X-Webhook-Secret': segredo, accept: 'application/json' },\n      });\n      const s = Number(resp.statusCode);\n      if (s >= 200 && s < 300) return resp.body || {};\n      const msg = `Laravel HTTP ${s} em ${url}: ${JSON.stringify(resp.body).slice(0, 400)}`;\n      if (s === 429 || s >= 500 && s !== 503) throw new Error(msg);\n      const erro = new Error(msg);   // 401/404/409/422/503: não adianta repetir (409 = coleta cancelada/substituída)\n      erro.definitivo = true;\n      throw erro;\n    } catch (err) {\n      if (err.definitivo) throw err;\n      ultimo = err;\n      if (t < TENTATIVAS) await dormir(5000 * t);\n    }\n  }\n  throw new Error(`Callback falhou ${TENTATIVAS}x: ${ultimo && ultimo.message}`);\n}\n\nfunction semPessoaFisica(r) {\n  const tipo = String(r.tipoPessoa || 'PJ').toUpperCase();\n  if (tipo === 'PJ') return r;\n  const limpo = {};\n  for (const [k, v] of Object.entries(r)) {\n    const kk = k.toLowerCase();\n    if (kk.includes('fornecedor') || kk.includes('subcontrat')) continue;\n    limpo[k] = v;\n  }\n  limpo.tipoPessoa = tipo;\n  return limpo;\n}\n\nasync function itensDaContratacao(c) {\n  const cnpj = c.orgaoEntidade && c.orgaoEntidade.cnpj;\n  if (!cnpj || !c.anoCompra || !c.sequencialCompra) return [];\n  const base = `${e.pncp.pncp}/orgaos/${cnpj}/compras/${c.anoCompra}/${c.sequencialCompra}/itens`;\n  const itens = [];\n  for (let pagina = 1; pagina <= 20; pagina++) {\n    const r = lista(await getJson(base, { pagina, tamanhoPagina: 500 }));\n    itens.push(...r);\n    if (r.length < 500) break;\n  }\n  const saida = [];\n  for (const i of itens) {\n    const item = {\n      numeroItem: i.numeroItem, descricao: i.descricao, materialOuServico: i.materialOuServico,\n      quantidade: i.quantidade, unidadeMedida: i.unidadeMedida, valorUnitarioEstimado: i.valorUnitarioEstimado,\n      valorTotal: i.valorTotal, temResultado: !!i.temResultado, situacaoCompraItemNome: i.situacaoCompraItemNome,\n    };\n    if (i.temResultado) {\n      const res = lista(await getJson(`${base}/${i.numeroItem}/resultados`, {}));\n      item.resultados = res.map((r) => semPessoaFisica({\n        sequencialResultado: r.sequencialResultado, tipoPessoa: r.tipoPessoa, niFornecedor: r.niFornecedor,\n        nomeRazaoSocialFornecedor: r.nomeRazaoSocialFornecedor, porteFornecedorNome: r.porteFornecedorNome,\n        naturezaJuridicaNome: r.naturezaJuridicaNome, quantidadeHomologada: r.quantidadeHomologada,\n        valorUnitarioHomologado: r.valorUnitarioHomologado, valorTotalHomologado: r.valorTotalHomologado,\n        dataResultado: r.dataResultado, situacaoCompraItemResultadoNome: r.situacaoCompraItemResultadoNome,\n      }));\n    }\n    saida.push(item);\n  }\n  return saida;\n}\n\nconst p = e.pos;\n\nif (p.etapa === 'contratacoes') {\n  const mes = e.meses[p.mes_idx];\n  const modalidade = e.modalidades[p.modalidade_idx];\n  const pag = await getJson(`${e.pncp.consulta}/contratacoes/publicacao`, {\n    dataInicial: mes.inicio, dataFinal: mes.fim, codigoModalidadeContratacao: modalidade,\n    uf: e.uf, pagina: p.pagina, tamanhoPagina: e.tam_contratacoes,\n  }, 120000);\n  const contratacoes = lista(pag);\n  const totalPaginas = pag ? Number(pag.totalPaginas || 0) : 0;\n  for (const c of contratacoes) {\n    const esfera = c.orgaoEntidade && c.orgaoEntidade.esferaId;\n    const ufUnidade = c.unidadeOrgao && c.unidadeOrgao.ufSigla;\n    const fora = (esfera && !e.esferas.includes(String(esfera))) || (ufUnidade && String(ufUnidade).toUpperCase() !== e.uf);\n    c.itens = fora ? [] : await itensDaContratacao(c);\n  }\n  await laravel('POST', e.callbacks.lote, {\n    coleta_id: e.coleta_id, execucao_id: e.execucao_id, tipo: 'contratacoes', pncp_429: Number(e.pncp_429) || 0,\n    cursor: {\n      etapa: 'contratacoes', mes: mes.inicio, mes_idx: p.mes_idx, total_meses: e.meses.length,\n      modalidade, modalidade_idx: p.modalidade_idx, total_modalidades: e.modalidades.length,\n      pagina: p.pagina, total_paginas: totalPaginas,\n    },\n    contratacoes,\n  });\n  e.pncp_429 = 0;\n  e.pos = avancarContratacoes(e, { ...p, total_paginas: totalPaginas });\n  e.lotes++;\n  return [{ json: { estado: e, fim: e.pos.etapa === 'fim' } }];\n}\n\nif (p.etapa === 'recalculo') {\n  const r = await laravel('POST', e.callbacks.recalcular, { coleta_id: e.coleta_id, execucao_id: e.execucao_id, pncp_429: Number(e.pncp_429) || 0 });\n  e.pncp_429 = 0;\n  e.recalculos++;\n  const restantes = Number(r.restantes);\n  if (!Number.isFinite(restantes)) throw new Error('Resposta inválida do recálculo: ' + JSON.stringify(r).slice(0, 300));\n  if (restantes <= 0) e.pos = { etapa: 'fim' };\n  return [{ json: { estado: e, fim: e.pos.etapa === 'fim' } }];\n}\n\nthrow new Error('Etapa desconhecida no estado: ' + JSON.stringify(p));\n"
+      },
+      "id": "dgu-passo",
+      "name": "Executar passo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        420
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Preparar estado').first().json.estado.callbacks.concluida }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Webhook-Secret",
+              "value": "={{ $('Webhook').first().json.headers['x-webhook-secret'] }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ coleta_id: $json.estado.coleta_id, execucao_id: $json.estado.execucao_id, pncp_429: Number($json.estado.pncp_429) || 0, resumo: { lotes: $json.estado.lotes, recalculos: $json.estado.recalculos, uf: $json.estado.uf, mes: $json.estado.mes, workflow: 'coleta-uf' } }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "dgu-avisar-conclusao",
+      "name": "Avisar conclusão",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        180
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Monta o callback de erro a partir de qualquer saída de erro do fluxo.\nconst base = $('Preparar estado').first().json.estado;\nconst j = $input.first().json || {};\n\nlet mensagem = 'Erro não identificado no workflow coleta-uf.';\nif (typeof j.error === 'string') mensagem = j.error;\nelse if (j.error && j.error.message) mensagem = j.error.message;\nelse if (j.message) mensagem = j.message;\nelse if (j.error) mensagem = JSON.stringify(j.error);\n\nlet pos = null;\nlet pncp429 = 0;\ntry { const ult = $('Terminou?').last().json.estado; pos = ult.pos; pncp429 = Number(ult.pncp_429) || 0; } catch (err) { pos = null; }\n\nreturn [{ json: {\n  coleta_id: base.coleta_id,\n  execucao_id: base.execucao_id,\n  mensagem: String(mensagem).slice(0, 4000),\n  cursor: pos,\n  pncp_429: pncp429,\n} }];\n"
+      },
+      "id": "dgu-montar-erro",
+      "name": "Montar erro",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        980,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Preparar estado').first().json.estado.callbacks.erro }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Webhook-Secret",
+              "value": "={{ $('Webhook').first().json.headers['x-webhook-secret'] }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "dgu-avisar-erro",
+      "name": "Avisar erro",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1220,
+        520
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "content": "## Dados Gerenciais · Coleta de mercado por UF\n\n**Credencial**: a mesma *Header Auth* do workflow coleta-municipio (**Name** `X-Webhook-Secret`, **Value** = `DADOS_N8N_SECRET`) no nó Webhook. Os callbacks reutilizam o header recebido do Laravel.\n\n**URL do webhook** (produção) → `DADOS_N8N_WEBHOOK_COLETA_UF`.\n\n**Fluxo**: uma execução = **uma UF + um mês** (o Laravel cria 12 partes por UF/ano e dispara pela fila). Cada volta do laço executa UM passo: 1 página de `/v1/contratacoes/publicacao?uf=PR` (dispensa e inexigibilidade, 50 por página) com itens e resultados + POST `/lote`. Depois, `POST /coletas/{id}/recalcular` repetido até `restantes = 0` (o Laravel classifica e recalcula valores e resumos por município) e `POST /concluida`. Qualquer erro vai para `POST /erro` com o cursor (a fila reenvia sozinha: 15 min, 1 h, 3 h).\n\nO n8n **nunca grava no MySQL**. Lotes são idempotentes. HTTP 409 do Laravel = coleta cancelada ou substituída: o fluxo para. Respostas 429 do PNCP vão no campo `pncp_429` dos callbacks.\n\n**Tempo** (medido em 03/12/2026): ~36 s por página + ~1,4 s por contratação municipal → ~2,5 h por mês de PR. Em n8n com *task runners*, aumente `N8N_RUNNERS_TASK_TIMEOUT` (ex.: 900).",
+        "height": 520,
+        "width": 520
+      },
+      "id": "dgu-leiame",
+      "name": "Leia-me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -320
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Preparar estado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar estado": {
+      "main": [
+        [
+          {
+            "node": "Terminou?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Terminou?": {
+      "main": [
+        [
+          {
+            "node": "Avisar conclusão",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Executar passo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executar passo": {
+      "main": [
+        [
+          {
+            "node": "Terminou?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Montar erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avisar conclusão": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Montar erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar erro": {
+      "main": [
+        [
+          {
+            "node": "Avisar erro",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "executionTimeout": -1
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

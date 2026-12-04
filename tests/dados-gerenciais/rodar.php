@@ -8,8 +8,9 @@
 |
 | NUNCA usa o banco do .env. Sobe um MySQL 8 DESCARTÁVEL (datadir temporário, 127.0.0.1,
 | porta livre ≠ 3306, sql_mode de produção com ONLY_FULL_GROUP_BY), cria um banco
-| dg_teste_XXXXXXXX com uma tabela-marcador de chave aleatória, roda os SQL reais de
-| database/dados-gerenciais/ e a bateria fase1.php num processo separado. Tudo é apagado no fim.
+| dg_teste_XXXXXXXX (um por bateria) com uma tabela-marcador de chave aleatória e roda, em
+| processos separados, fase1.php (SQL 001 + 002, sem o 003) e fase1_1.php (001 + 002 + 003),
+| mais as simulações dos workflows do n8n (Node). Tudo é apagado no fim.
 | Só MySQL: os SQL e algumas consultas (UPDATE ... JOIN, FIELD) são específicos do MySQL.
 |
 | mysqld procurado em: --mysql-bin, $DG_TESTE_MYSQL_BIN, $FORN_TESTE_MYSQL_BIN,
@@ -140,21 +141,50 @@ if (! $pdo) {
 $pdo->exec("SET GLOBAL sql_mode = '".DG_SQL_MODE."'");
 echo '  127.0.0.1:'.$porta.' · sql_mode='.$pdo->query('SELECT @@GLOBAL.sql_mode')->fetchColumn()."\n";
 
-$banco = 'dg_teste_'.dg_hexa(4);
-$chave = dg_hexa(16);
-$pdo->exec("CREATE DATABASE `{$banco}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-$pdo->exec("CREATE TABLE `{$banco}`.dg_teste_marcador (chave CHAR(32) NOT NULL)");
-$pdo->prepare("INSERT INTO `{$banco}`.dg_teste_marcador (chave) VALUES (?)")->execute([$chave]);
+// Cada bateria num banco novo: fase1 SEM o 003 (comportamento antigo) e fase1_1 com 001 + 002 + 003.
+$resultados = [];
+foreach (['fase1', 'fase1_1'] as $bateria) {
+    $banco = 'dg_teste_'.dg_hexa(4);
+    $chave = dg_hexa(16);
+    $pdo->exec("CREATE DATABASE `{$banco}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    $pdo->exec("CREATE TABLE `{$banco}`.dg_teste_marcador (chave CHAR(32) NOT NULL)");
+    $pdo->prepare("INSERT INTO `{$banco}`.dg_teste_marcador (chave) VALUES (?)")->execute([$chave]);
 
-echo "▶ Bateria fase1 · banco {$banco}\n";
-$env = array_merge(getenv(), [
-    'APP_ENV' => 'testing', 'MAIL_MAILER' => 'array', 'SESSION_DRIVER' => 'array', 'CACHE_DRIVER' => 'array', 'QUEUE_CONNECTION' => 'sync',
-    'DG_TESTE_HOST' => '127.0.0.1', 'DG_TESTE_PORTA' => (string) $porta, 'DG_TESTE_BANCO' => $banco, 'DG_TESTE_CHAVE' => $chave,
-    'DB_CONNECTION' => 'mysql', 'DB_HOST' => '127.0.0.1', 'DB_PORT' => (string) $porta, 'DB_DATABASE' => $banco, 'DB_USERNAME' => 'root', 'DB_PASSWORD' => '',
-]);
-$b = proc_open([PHP_BINARY, $raiz.'/tests/dados-gerenciais/fase1.php'], [0 => ['pipe', 'r'], 1 => STDOUT, 2 => STDERR], $pipes, $raiz, $env);
-fclose($pipes[0]);
-$rc = proc_close($b);
+    echo "
+▶ Bateria {$bateria} · banco {$banco}
+";
+    $env = array_merge(getenv(), [
+        'APP_ENV' => 'testing', 'MAIL_MAILER' => 'array', 'SESSION_DRIVER' => 'array', 'CACHE_DRIVER' => 'array', 'QUEUE_CONNECTION' => 'sync',
+        'DG_TESTE_HOST' => '127.0.0.1', 'DG_TESTE_PORTA' => (string) $porta, 'DG_TESTE_BANCO' => $banco, 'DG_TESTE_CHAVE' => $chave,
+        'DB_CONNECTION' => 'mysql', 'DB_HOST' => '127.0.0.1', 'DB_PORT' => (string) $porta, 'DB_DATABASE' => $banco, 'DB_USERNAME' => 'root', 'DB_PASSWORD' => '',
+    ]);
+    $b = proc_open([PHP_BINARY, $raiz."/tests/dados-gerenciais/{$bateria}.php"], [0 => ['pipe', 'r'], 1 => STDOUT, 2 => STDERR], $pipes, $raiz, $env);
+    fclose($pipes[0]);
+    $resultados[$bateria] = proc_close($b) === 0;
+    $pdo->exec("DROP DATABASE `{$banco}`");
+}
 
-echo "\n".($rc === 0 ? 'OK' : 'FALHOU')." · fase1 (MySQL isolado)\n";
-exit($rc === 0 ? 0 : 1);
+// Simulações dos workflows do n8n (Node), se houver node no PATH.
+$node = trim((string) shell_exec(DG_WIN ? 'where node 2>NUL' : 'command -v node 2>/dev/null'));
+if ($node !== '') {
+    foreach (['simular.mjs' => 'coleta-municipio.json', 'simular-uf.mjs' => 'coleta-uf.json'] as $script => $wf) {
+        echo "
+▶ Simulação n8n · {$wf}
+";
+        $b = proc_open(['node', $raiz.'/tests/dados-gerenciais/n8n/'.$script, $raiz.'/docs/dados-gerenciais/n8n/'.$wf], [0 => ['pipe', 'r'], 1 => STDOUT, 2 => STDERR], $pipes, $raiz);
+        fclose($pipes[0]);
+        $resultados['n8n '.$wf] = proc_close($b) === 0;
+    }
+} else {
+    echo '
+(node não encontrado: simulações do n8n puladas)
+';
+}
+
+echo '
+';
+foreach ($resultados as $nome => $okb) {
+    echo ($okb ? 'OK     ' : 'FALHOU ').$nome.'
+';
+}
+exit(in_array(false, $resultados, true) ? 1 : 0);

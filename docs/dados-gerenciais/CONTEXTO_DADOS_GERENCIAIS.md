@@ -244,6 +244,7 @@ Todas as tabelas: InnoDB, utf8mb4, `created_at` e `updated_at`.
 |---|---|
 | **0 — Fundação** | Config, guard e `dg_usuarios`, login, layout verde, menu com placeholders, dashboard inicial, CRUD de usuários, importação de municípios PR/SC (IBGE), CNPJs próprios, SQL da fase |
 | **1 — Coleta e ficha do município** | Coletas município+ano (contratações, itens, resultados, contratos), callbacks, valor considerado, classificação por amparo + regras, identificação Unyflex, resumo anual, ficha do município com todas as abas, contratações, fornecedores, execuções, workflow n8n em JSON |
+| **1.1 — Lote e mercado** | Coleta em lote (UF, meso/microrregião, filtro) com fila de concorrência global configurável, pausar/retomar/cancelar, reenvio automático (15 min, 1 h, 3 h → "falhou"), redução por 429 com volta automática, comando `dados:fila` no agendador; coleta de mercado por UF (dispensa e inexigibilidade, mês a mês), cobertura parcial nos resumos, ficha e painel. Ver §13 |
 | **2 — Mercado e IA** | Classificação por IA dos ambíguos, aba Mercado (municípios que compram capacitação sem Unyflex, clientes que pararam), ranking regional de concorrentes, CNAE dos fornecedores, exportação CSV/XLSX da ficha |
 | **3 — Cobertura** | Avaliar dados abertos TCE-PR/TCE-SC para preencher lacunas e valores pagos; leitura de PDF anexo quando não houver fornecedor |
 
@@ -271,3 +272,63 @@ Prevalece sobre a seção 5.1 onde houver diferença.
 4. **Etapa de contratos**: dois modos na criação da coleta — **completa** (padrão: todos os órgãos do município, necessária para "total contratado" e para contratos sem contratação ligada) e **rápida** (só órgãos com contratação de capacitação no ano). "Todos os clientes" usa o modo escolhido; a fila roda em sequência e pode levar horas, rodar fora do horário comercial.
 5. **Exportação CSV**: fica para a Fase 2.
 6. **Regras de exclusão adicionais**: `concurso público`, `processo seletivo`, `transporte escolar`, `transporte universitário` (evitam falso positivo com "inscrição" e "curso").
+
+---
+
+## 13. Fase 1.1 — Coleta em lote e coleta de mercado (03/12/2026)
+
+SQL: `database/dados-gerenciais/003_fase1_1.sql` (idempotente; roda depois do 001 e do 002). Sem ele, tudo continua como na Fase 1 (`Instalacao::fase11()`).
+
+### 13.1 Lotes e fila
+
+- **Lote** (`dg_coleta_lotes`): criado pela prévia em Coletas → "Coletar em lote" (UF, mesorregião, microrregião do IBGE, filtro *todos / só clientes / só não coletados no ano*, ano, modo) ou "Coleta de mercado" (UF + ano). Gera uma coleta `na_fila` por município (ou por mês, no mercado).
+- **Pular / forçar**: sempre pula quem tem coleta ativa (na fila, pendente, em andamento) no ano — "forçar" **nunca** duplica coleta ativa. Sem forçar, pula quem já tem coleta concluída no mesmo modo; a **completa concluída também cobre a rápida**.
+- **"Todos os clientes"** virou atalho do lote com filtro *só clientes* (sem o 003, segue a fila sequencial antiga por `grupo`).
+- **Concorrência global** (`FilaService`): no máximo `DADOS_COLETA_CONCORRENCIA` (padrão 2, máximo 3) coletas pendentes/em andamento ao mesmo tempo, somando todos os lotes e as avulsas. Coleta travada (sem sinal há 30 min) não segura vaga. A linha única de `dg_fila_estado` é travada (`FOR UPDATE`) ao pegar uma vaga.
+- As vagas são preenchidas a cada callback de concluída/erro/cancelada e pelo **`dados:fila`** (agendador, a cada minuto, `withoutOverlapping(10)`). Se o disparo no n8n falhar, a fila para naquela volta (não queima o lote inteiro com o n8n fora do ar).
+- **Pausar** = não dispara novas (as que rodam terminam). **Cancelar** = as da fila e as com erro viram `cancelada`; as que rodam também (o n8n recebe 409 no próximo lote e para).
+- **Reenvio automático**: coleta de lote com erro (callback de erro ou travada) volta para a fila **a partir do cursor** depois de 15 min, 1 h e 3 h (`DADOS_COLETA_REENVIO_MIN`). Depois da 3ª, status **`falhou`** + registro em Execuções (tipo *Fila de coletas*, workflow `coleta-falhou`, ligado ao lote); a fila segue. O botão **"Reenviar as com erro"** devolve as com erro **e as que falharam** (tentativas zeradas) e reabre o lote, se estava concluído.
+- **Tela do lote**: total, concluídas, rodando, na fila, com erro, falharam, canceladas; tempo restante e **previsão de término (dd/mm/aaaa hh:mm)** = ⌈restantes ÷ concorrência⌉ × média das concluídas do lote (antes da primeira: estimativa por órgãos, ou ~2,5 h por mês no mercado).
+
+### 13.2 429 do PNCP
+
+- Os workflows contam as respostas HTTP 429 e mandam o número no campo `pncp_429` do callback seguinte (`dg_pncp_429`).
+- **3 respostas em 10 min** (`DADOS_COLETA_429_LIMITE`, `DADOS_COLETA_429_JANELA_MIN`), ou uma coleta que falha por 429, reduzem a concorrência para **1**. A queda é registrada em Execuções (workflow `concorrencia`).
+- Volta **sozinha** ao valor configurado depois de **2 h sem nenhum 429** (`DADOS_COLETA_429_VOLTA_MIN`, contadas da queda ou do último 429), ou pelo botão **"Voltar para N"** (registra quem clicou). As duas voltas também vão para Execuções.
+
+### 13.3 Coleta de mercado por UF
+
+- Uma coleta = **UF + mês** (`modo = mercado`, `codigo_ibge` nulo, `uf`, `mes`). O lote cria as 12 partes do ano (até o mês corrente no ano atual), na mesma fila.
+- Workflow **`coleta-uf`** (`docs/dados-gerenciais/n8n/coleta-uf.json`, env `DADOS_N8N_WEBHOOK_COLETA_UF`): `/v1/contratacoes/publicacao` com `uf=`, modalidades **8 (dispensa) e 9 (inexigibilidade)**, 50 por página, com itens e resultados das contratações municipais da UF; **sem etapa de contratos**.
+- O Laravel distribui cada contratação pelo `unidadeOrgao.codigoIbge`, mantém o filtro de esfera municipal e descarta (contadores): outra esfera, outra UF, município fora de `dg_municipios`.
+- Depois das páginas, o n8n chama `POST /api/n8n/dados/coletas/{id}/recalcular` até `restantes = 0`: classificação, valores e resumo de um bloco de municípios por chamada (~25 s, `recalculo_segundos_por_chamada`). Depois, `concluida`.
+- **Estimativa** (medida em 03/12/2026): ~36 s por página (o tamanho não muda o tempo) + ~1,4 s por contratação municipal. PR ≈ 58 mil contratações/ano (73% municipais) → ~29 h em fila de 1, **~15 h com 2**. SC ≈ 57 mil (87% municipais) → ~31 h, **~16 h com 2**. Nenhum 429 com 4 chamadas paralelas.
+
+### 13.4 Cobertura parcial
+
+- `dg_resumos_municipio_ano.cobertura`: `completa` / `rapida` (coleta do município concluída) ou `mercado` (só a coleta de mercado da UF no ano). O mercado **nunca rebaixa** uma completa/rápida.
+- Com `mercado`, o **total contratado é parcial** (só dispensa e inexigibilidade, sem contratos): selo "parcial" na lista de municípios e no KPI da ficha, aviso no topo da ficha, asterisco no histórico e contagem no painel.
+
+### 13.5 Regiões do IBGE
+
+- `dg_municipios` ganhou `mesorregiao_id/mesorregiao/microrregiao_id/microrregiao`. São preenchidas por `php artisan dados:importar-municipios PR SC` (a mesma API do IBGE; não mexe em cliente nem observações).
+
+### 13.6 Disco, janela de pausa e vigia do agendador (aprovação de 04/12/2026)
+
+- **Disco** (`DiscoService`): criar lote (prévia, "Todos os clientes", mercado), **retomar** lote e **"Reenviar as com erro"** são recusados se o espaço livre ficar abaixo de **15%** (`DADOS_DISCO_MIN_PCT`) **ou** de **5 GB** (`DADOS_DISCO_MIN_GB`). A fila também não despacha parte nova nessa situação (as que rodam terminam). Sem conseguir medir, recusa (falha fechada); `DADOS_DISCO_VERIFICAR=false` desliga.
+- O caminho medido é `DADOS_DISCO_CAMINHO` (vazio = pasta da aplicação). **Precisa estar no mesmo disco do datadir do MySQL**; se o MySQL mudar de disco/servidor, aponte para lá.
+- A tela Coletas mostra o espaço livre, os mínimos e o **tamanho atual de cada tabela `dg_`** (information_schema, estatística atualizada na hora; linhas do InnoDB aproximadas). A prévia avisa quando a criação vai ser recusada.
+- **Janela de pausa** `DADOS_COLETA_PAUSA` (padrão **05:30-08:00**, horário de Brasília; vazio desliga; aceita janela que passa da meia-noite): a fila não despacha partes novas, porque as buscas recorrentes do Fornecedores consultam o PNCP às 6h. As que estão rodando continuam. Aviso nas telas Coletas e do lote, e o `dados:fila` imprime o motivo.
+- **Estimativa de disco da coleta de mercado** (amostra real de 04/12/2026: junho/2025, 7 páginas sorteadas por UF — 4 de dispensa, 3 de inexigibilidade, 350 contratações por UF — gravadas pelo `ColetaLoteService` com recálculo num MySQL 8 descartável e extrapoladas para 12 meses). Só as contratações **municipais** são gravadas (PR ~57%, SC ~84% das publicadas):
+
+  | UF / ano | Contratações | Itens | Resultados | Valores | Tabelas (dados + índices) | Binlog do MySQL |
+  |---|---|---|---|---|---|---|
+  | PR | ~35 mil (de ~62 mil publicadas) | ~125 mil | ~49 mil | ~36 mil | **~190 MB** (contratações 124, itens 48, resultados 12, valores 9) | ~235 MB |
+  | SC | ~59 mil (de ~71 mil) | ~174 mil | ~141 mil | ~61 mil | **~325 MB** (210, 56, 44, 14) | ~390 MB |
+
+  ~5,6 KB por contratação municipal, dos quais ~2,4 KB são o `payload` JSON. Órgãos, fornecedores e resumos somam poucos MB. O binlog (ativo por padrão no MySQL 8, `binlog_expire_logs_seconds` = 30 dias) cresce ~6,8 KB por contratação gravada e **de novo a cada regravação** (reenvio, forçar). Pico de um ano de PR + SC: **~0,5 GB de tabelas + ~0,6 GB de binlog**. Margem de erro: um mês × 12 (sazonalidade) e ~7% das páginas do mês.
+- **Vigia do agendador**: cada volta completa do `dados:fila` grava `dg_fila_estado.ultima_volta_em`. Na tela de um lote ativo ou pausado, aviso vermelho se não houve volta nos últimos **5 min** (`DADOS_FILA_ALERTA_MIN`) ou nunca houve.
+
+### 13.7 Testes
+
+`php tests/dados-gerenciais/rodar.php` sobe um MySQL 8 descartável e roda `fase1.php` (001 + 002, sem o 003: comportamento antigo), `fase1_1.php` (001 + 002 + 003) e as simulações dos dois workflows do n8n (`tests/dados-gerenciais/n8n/simular.mjs` e `simular-uf.mjs`).

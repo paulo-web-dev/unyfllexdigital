@@ -2,6 +2,7 @@
 
 namespace App\Services\DadosGerenciais;
 
+use App\Models\DadosGerenciais\Coleta;
 use App\Models\DadosGerenciais\ResumoMunicipioAno;
 use Illuminate\Support\Facades\DB;
 
@@ -33,7 +34,7 @@ class ResumoService
 
         return ResumoMunicipioAno::updateOrCreate(
             ['codigo_ibge' => $ibge, 'ano' => $ano],
-            [
+            (Instalacao::fase11() ? ['cobertura' => $this->cobertura($ibge, $ano)] : []) + [
                 'total_contratado' => $v->total_contratado,
                 'total_capacitacao' => $v->total_capacitacao,
                 'total_unyflex' => $v->total_unyflex,
@@ -48,5 +49,35 @@ class ResumoService
                 'recalculado_em' => now(),
             ]
         );
+    }
+
+    /**
+     * De onde vêm os números do município/ano (Fase 1.1): a melhor coleta do município concluída
+     * (completa > rápida); sem nenhuma, "mercado" se a UF teve coleta de mercado no ano.
+     */
+    public function cobertura(string $ibge, int $ano): ?string
+    {
+        $modos = Coleta::where('codigo_ibge', $ibge)->where('ano', $ano)->where('status', Coleta::CONCLUIDA)
+            ->whereIn('modo', ['completa', 'rapida'])->distinct()->pluck('modo')->all();
+        if (in_array('completa', $modos, true)) {
+            return 'completa';
+        }
+        if (in_array('rapida', $modos, true)) {
+            return 'rapida';
+        }
+        $uf = DB::table('dg_municipios')->where('codigo_ibge', $ibge)->value('uf');
+        if ($uf && Coleta::where('modo', 'mercado')->where('uf', $uf)->where('ano', $ano)->exists()) {
+            return 'mercado';
+        }
+
+        return null;
+    }
+
+    /** Atualiza só a cobertura (depois que a coleta do município muda de status). */
+    public function atualizarCobertura(string $ibge, int $ano): void
+    {
+        if (Instalacao::fase11()) {
+            ResumoMunicipioAno::where('codigo_ibge', $ibge)->where('ano', $ano)->update(['cobertura' => $this->cobertura($ibge, $ano)]);
+        }
     }
 }
